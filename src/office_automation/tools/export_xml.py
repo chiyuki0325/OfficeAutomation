@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html as html_mod
+from collections import Counter
 from dataclasses import dataclass
 
 from mcp.server.fastmcp import FastMCP
@@ -19,6 +20,19 @@ WD_INLINE_SHAPE_LINKED_OLE_OBJECT = 1
 WD_INLINE_SHAPE_EMBEDDED_OLE_OBJECT = 2
 WD_INLINE_SHAPE_HORIZONTAL_LINE = 7
 
+WD_COLOR_AUTOMATIC = 0
+WD_ALIGN_PARAGRAPH_LEFT = 0
+WD_ALIGN_PARAGRAPH_CENTER = 1
+WD_ALIGN_PARAGRAPH_RIGHT = 2
+WD_ALIGN_PARAGRAPH_JUSTIFY = 3
+
+_ALIGN_NAMES = {
+    WD_ALIGN_PARAGRAPH_LEFT: "left",
+    WD_ALIGN_PARAGRAPH_CENTER: "center",
+    WD_ALIGN_PARAGRAPH_RIGHT: "right",
+    WD_ALIGN_PARAGRAPH_JUSTIFY: "justify",
+}
+
 
 @dataclass
 class ParagraphInfo:
@@ -26,6 +40,7 @@ class ParagraphInfo:
     page: int
     text: str
     outline_level: int
+    align: str
 
 
 @dataclass
@@ -55,6 +70,107 @@ def inline_shape_type_name(type_val: int) -> str:
         WD_INLINE_SHAPE_LINKED_PICTURE: "picture-linked",
         WD_INLINE_SHAPE_HORIZONTAL_LINE: "horizontal-line",
     }.get(type_val, f"unknown-{type_val}")
+
+
+def color_to_hex(val: int) -> str:
+    """Convert Word BGR color int to #RRGGBB hex string."""
+    r = val & 0xFF
+    g = (val >> 8) & 0xFF
+    b = (val >> 16) & 0xFF
+    return f"#{r:02X}{g:02X}{b:02X}"
+
+
+def render_run_text(
+    text: str,
+    bold: bool,
+    italic: bool,
+    underline: bool,
+    subscript: bool,
+    superscript: bool,
+    color: str = "",
+) -> str:
+    """Wrap run text in inline formatting tags."""
+    escaped = html_mod.escape(text)
+    if color:
+        escaped = f'<color="{color}">{escaped}</color>'
+    if superscript:
+        escaped = f"<sup>{escaped}</sup>"
+    if subscript:
+        escaped = f"<sub>{escaped}</sub>"
+    if underline:
+        escaped = f"<u>{escaped}</u>"
+    if italic:
+        escaped = f"<i>{escaped}</i>"
+    if bold:
+        escaped = f"<b>{escaped}</b>"
+    return escaped
+
+
+def render_paragraph(para) -> str:
+    """Render a paragraph's runs with inline formatting tags (<b>, <i>, <u>, <a>)."""
+    rng = para.Range
+    runs = rng.Runs
+    run_count = runs.Count
+
+    if run_count <= 1:
+        # Single run — just check formatting on the whole range
+        text = (rng.Text or "").replace("\r", "").replace("\x07", "")
+        if not text:
+            return ""
+        font = rng.Font
+        bold = bool(font.Bold)
+        italic = bool(font.Italic)
+        underline = bool(font.Underline)
+        subscript = bool(font.Subscript)
+        superscript = bool(font.Superscript)
+        color_val = int(font.Color)
+        color = color_to_hex(color_val) if color_val != WD_COLOR_AUTOMATIC else ""
+        # Check hyperlink on the paragraph range
+        hyperlinks = rng.Hyperlinks
+        result = render_run_text(text, bold, italic, underline, subscript, superscript, color)
+        if hyperlinks.Count >= 1:
+            href = hyperlinks.Item(1).Address or ""
+            if href:
+                result = f'<a href="{html_mod.escape(href)}">{result}</a>'
+        return result
+
+    # Multi-run: collect hyperlink spans {start, end, href}
+    hyperlinks = rng.Hyperlinks
+    hl_spans: list[tuple[int, int, str]] = []
+    for hi in range(1, hyperlinks.Count + 1):
+        hl = hyperlinks.Item(hi)
+        href = hl.Address or ""
+        if href:
+            hl_spans.append((hl.Range.Start, hl.Range.End, href))
+    hl_spans.sort(key=lambda s: s[0])
+
+    parts: list[str] = []
+    for ri in range(1, run_count + 1):
+        run = runs.Item(ri)
+        run_rng = run.Range
+        text = (run_rng.Text or "").replace("\r", "").replace("\x07", "")
+        if not text:
+            continue
+        font = run_rng.Font
+        color_val = int(font.Color)
+        color = color_to_hex(color_val) if color_val != WD_COLOR_AUTOMATIC else ""
+        rendered = render_run_text(
+            text,
+            bold=bool(font.Bold),
+            italic=bool(font.Italic),
+            underline=bool(font.Underline),
+            subscript=bool(font.Subscript),
+            superscript=bool(font.Superscript),
+            color,
+        )
+        # Wrap with hyperlink if this run falls within a link span
+        for start, end, href in hl_spans:
+            if run_rng.Start >= start and run_rng.End <= end:
+                rendered = f'<a href="{html_mod.escape(href)}">{rendered}</a>'
+                break
+        parts.append(rendered)
+
+    return "".join(parts)
 
 
 def render_table(table, index: int) -> TableInfo:
@@ -114,7 +230,12 @@ def build_output(
             lines.append(f"{indent}</heading>")
 
     for page in all_pages:
-        lines.append(f'  <page number="{page}">')
+        page_paras_list = page_paras.get(page, [])
+        # Determine majority alignment for this page
+        align_counts = Counter(p.align for p in page_paras_list if p.align)
+        page_align = align_counts.most_common(1)[0][0] if align_counts else ""
+        align_attr = f' align="{page_align}"' if page_align else ""
+        lines.append(f'  <page number="{page}"{align_attr}>')
         indent = "    "
         stack.clear()
 
@@ -128,18 +249,23 @@ def build_output(
             )
 
         # Paragraphs
-        for para in page_paras.get(page, []):
+        for para in page_paras_list:
             level = para.outline_level
-            text = html_mod.escape(para.text.strip())
+            # text already contains escaped content + inline tags from render_paragraph
+            text = para.text.strip()
+            # Only emit align when it differs from the page majority
+            align_attr = ""
+            if para.align and para.align != page_align:
+                align_attr = f' align="{para.align}"'
 
             close_to_level(level)
 
             if WD_HEADING_LEVEL_1 <= level <= WD_HEADING_LEVEL_9:
-                lines.append(f'{indent}<heading index="{para.index}" level="{level}">{text}')
+                lines.append(f'{indent}<heading index="{para.index}" level="{level}"{align_attr}>{text}')
                 stack.append(level)
                 indent = "  " * (len(stack) + 2)
             else:
-                lines.append(f'{indent}<para index="{para.index}">{text}</para>')
+                lines.append(f'{indent}<para index="{para.index}"{align_attr}>{text}</para>')
 
         # Tables
         for table in page_tables.get(page, []):
@@ -192,12 +318,16 @@ def register(mcp: FastMCP, _workspace: str) -> None:
                 if page > to_page:
                     break
 
-                text = rng.Text or ""
+                text = render_paragraph(para)
                 if not text.strip():
                     continue
 
+                align_val = int(para.ParagraphFormat.Alignment)
+                align = _ALIGN_NAMES.get(align_val, "")
+
                 result.append(ParagraphInfo(
-                    index=i, page=page, text=text, outline_level=para.OutlineLevel
+                    index=i, page=page, text=text, outline_level=para.OutlineLevel,
+                    align=align,
                 ))
 
             # Inline shapes
