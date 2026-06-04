@@ -21,4 +21,4 @@ def register(mcp: FastMCP, workspace: str) -> None:
                 full = Path(root) / fname
                 files.append(str(full.relative_to(ws)))
         files.sort()
-        return json.dumps(files)
+        return json.dumps(files, ensure_ascii=False)

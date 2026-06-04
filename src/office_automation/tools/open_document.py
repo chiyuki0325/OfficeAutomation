@@ -40,6 +40,6 @@ def register(mcp: FastMCP, workspace: str) -> None:
             word.Visible = True
             doc = word.Documents.Open(str(abs_path))
             document_manager.add(doc_id, name, doc)
-            return json.dumps({"id": doc_id, "name": name, "path": path}, indent=2)
+            return json.dumps({"id": doc_id, "name": name, "path": path}, indent=2, ensure_ascii=False)
         except Exception as err:
             return f"Error opening document: {err}"

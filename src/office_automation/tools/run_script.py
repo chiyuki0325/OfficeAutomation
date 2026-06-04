@@ -34,7 +34,7 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             result = namespace.get("result")
 
             if result is not None:
-                return json.dumps(result, indent=2, default=str)
+                return json.dumps(result, indent=2, default=str, ensure_ascii=False)
             return "(no return value — set `result` variable to return data)"
         except Exception as err:
             return f"Script error: {err}"
