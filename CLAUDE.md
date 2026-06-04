@@ -2,7 +2,11 @@
 
 ## 目标
 
-使用 winax 和 @modelcontextprotocol/sdk 构建一个可以远程操作 Office 的 MCP 服务器。
+让 AI 能像人类一样操作 Office 撰写文档。构建一套完整的 harness，包含 MCP 服务器和一组 skills。
+
+## CLAUDE.md 维护说明
+
+本文件应按需更新——当项目结构、规范或开发流程发生变化时，及时同步修改对应章节。
 
 ## 包管理器
 
@@ -19,3 +23,33 @@ pnpm run build    # 编译 TypeScript
 pnpm run start    # 运行服务器
 pnpm run watch    # 监听模式编译
 ```
+
+## 提交规范
+
+```
+<type>: <description>
+
+[optional body]
+
+Co-Authored-By: Model Name
+```
+
+**Type 类型**:
+- `feat:` — 新功能
+- `fix:` — Bug 修复
+- `refactor:` — 重构（不改变行为）
+- `docs:` — 文档
+- `chore:` — 杂项（构建、依赖等）
+
+**示例**:
+```
+feat: add DataFrame type with AES-CCM encrypt/decrypt
+
+Co-Authored-By: DeepSeek V4 Pro
+```
+
+**注意**: 由于你是编码智能体，每个 commit message 末尾必须包含 `Co-Authored-By` trailer。模型名称需要参考 `You are powered by the model (实际的模型名称)`，不应该无脑认为自己是 `Claude Opus 4.8`。
+
+## references 文件夹
+
+存放开发过程中需要参考的技术文档、规范说明等资料。这些文件是辅助开发的参考资料，不应作为源代码的一部分进行编译或部署。
