@@ -87,6 +87,21 @@ ReadPage 读取后自动更新窗口。
 | `ListWorkspace` | `list-workspace.ts` | 递归列出工作区中的所有文件 |
 | `OpenDocument` | `open-document.ts` | 打开 Word 文档并存入文档管理器 |
 | `ReadPage` | `export-xml.ts` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格） |
+| `RunScript` | `run-script.ts` | 执行自定义 JS，暴露 `doc`（COM 对象）和 `bench`（per-document 存储） |
+
+### RunScript
+
+`bench` 是每个文档独立的 `{}` 对象，可在多次调用间持久化存储数据。`doc` 是 Word COM 对象，可直接调用 Word API。
+
+示例：
+```javascript
+// 获取段落数
+return doc.Paragraphs.Count;
+
+// 在 bench 中存储数据
+bench.pageCount = doc.BuiltInDocumentProperties("Number of Pages").Value;
+return bench;
+```
 
 ## 资源
 
