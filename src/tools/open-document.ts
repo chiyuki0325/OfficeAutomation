@@ -4,6 +4,11 @@ import { z } from "zod";
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { documentManager } from "../documents.js";
 
+// winax sets global.ActiveXObject when imported
+declare const ActiveXObject: {
+  new (id: string, options?: Record<string, unknown>): any;
+};
+
 export function register(server: McpServer, workspace: string): void {
   server.tool(
     "OpenDocument",
@@ -38,8 +43,9 @@ export function register(server: McpServer, workspace: string): void {
       }
 
       try {
-        const winax = await import("winax");
-        const word = new winax.Object("Word.Application", { activate: false });
+        // Import winax to register global.ActiveXObject
+        await import("winax");
+        const word = new ActiveXObject("Word.Application", { activate: false });
         word.Visible = false;
         const doc = word.Documents.Open(absPath);
         documentManager.add(name, doc);
