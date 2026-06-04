@@ -256,6 +256,12 @@ export function register(server: McpServer, _workspace: string): void {
           };
         }
 
+        // Update read window with paragraph indices
+        const readWindow = documentManager.getReadWindow(docId);
+        if (readWindow) {
+          readWindow.addBatch(result.map((p) => p.index));
+        }
+
         const output = buildOutput(result, shapes, tableResult);
         return {
           content: [{ type: "text" as const, text: output }],

@@ -11,7 +11,9 @@ OfficeAutomation/
 ├── src/
 │   ├── index.ts            # 服务器入口，SSE HTTP + 工具/资源注册
 │   ├── args.ts             # 命令行参数解析模块
-│   ├── documents.ts        # 文档管理器（维护已打开文档引用）
+│   ├── doc-id.ts           # 文档 ID 生成（拼音转换）
+│   ├── documents.ts        # 文档管理器（维护已打开文档引用 + ReadWindow）
+│   ├── read-window.ts      # 段落读取窗口（有序数组 + 二分查找）
 │   ├── tools/
 │   │   ├── index.ts        # 工具注册入口
 │   │   ├── list-workspace.ts   # ListWorkspace 工具
@@ -20,6 +22,8 @@ OfficeAutomation/
 │   └── resources/
 │       ├── index.ts        # 资源注册入口
 │       └── page-screenshot.ts  # 页面截图资源
+├── scripts/
+│   └── blob-viewer.html    # Base64 图片查看器
 ├── docs/
 │   └── arch.md             # 本文档
 ├── references/             # 开发参考资料（不参与编译）
@@ -61,6 +65,18 @@ office-automation [options] <workspace>
 6. 去除首尾连字符
 
 示例：`"测试文档 2024"` → `"ceshiwendang-2024"`
+
+## 读取窗口
+
+`ReadWindow`（`src/read-window.ts`）追踪每个文档已读取的段落编号。
+
+**数据结构**：有序数组 + 二分查找
+- `addBatch()` — 批量插入，自动去重
+- `has()` — O(log n) 查找
+- `invalidate(fromIndex)` — 移除 >= fromIndex 的所有元素，O(1) 截断
+- `list()` — 返回所有已读索引
+
+ReadPage 读取后自动更新窗口。
 
 ## 工具
 

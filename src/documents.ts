@@ -1,12 +1,15 @@
+import { ReadWindow } from "./read-window.js";
+
 /**
  * Manages opened document references.
  * Documents are keyed by a generated ID (from generateDocId).
+ * Each document has an associated ReadWindow.
  */
 class DocumentManager {
-  private docs = new Map<string, { name: string; doc: any }>();
+  private docs = new Map<string, { name: string; doc: any; readWindow: ReadWindow }>();
 
   add(id: string, name: string, doc: any): void {
-    this.docs.set(id, { name, doc });
+    this.docs.set(id, { name, doc, readWindow: new ReadWindow() });
   }
 
   get(id: string): any | undefined {
@@ -15,6 +18,10 @@ class DocumentManager {
 
   getName(id: string): string | undefined {
     return this.docs.get(id)?.name;
+  }
+
+  getReadWindow(id: string): ReadWindow | undefined {
+    return this.docs.get(id)?.readWindow;
   }
 
   has(id: string): boolean {
