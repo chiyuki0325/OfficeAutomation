@@ -109,16 +109,16 @@ return bench;
 
 每个资源位于 `src/resources/` 下独立文件。
 
-| URI 模板 | 文件 | 说明 |
-|----------|------|------|
-| `screenshot://{document}/{pages}` | `page-screenshot.ts` | 按页面范围截图，返回 base64 PNG |
-| `prompt://{filename}` | `prompts.ts` | 列出并读取 `prompts/` 目录下的 `.md` 文件 |
+| 类型 | URI | 文件 | 说明 |
+|------|-----|------|------|
+| 资源模板 | `screenshot://{document}/{pages}` | `page-screenshot.ts` | 按页面范围截图，返回 base64 PNG |
+| 静态资源 | `prompt://{name}.md` | `prompts.ts` | 每个 `.md` 文件注册为独立资源 |
 
 流程：Word 导出 PDF → node-poppler 的 pdfToCairo 转 PNG → 返回 base64 blob。
 
 ### Prompts 资源
 
-`prompts.ts` 将工作区下 `prompts/` 目录中的 `.md` 文件作为 MCP 资源暴露。支持 `list` 操作列出所有可用 prompt，读取时返回 Markdown 内容。
+`prompts.ts` 在启动时扫描 `prompts/` 目录，将每个 `.md` 文件注册为独立的 MCP 静态资源（URI: `prompt://{name}.md`）。文件增减后需重启服务。
 
 ## 依赖
 

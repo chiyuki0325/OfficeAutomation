@@ -11,13 +11,13 @@ const args = await parseArgs(process.argv);
 console.error(`Workspace: ${args.workspace}`);
 console.error(`Listen:   ${args.host}:${args.port}`);
 
-function createServerInstance(): McpServer {
+async function createServerInstance(): Promise<McpServer> {
   const server = new McpServer({
     name: "office-automation",
     version: "1.0.0",
   });
   registerAllTools(server, args.workspace);
-  registerAllResources(server, args.workspace);
+  await registerAllResources(server, args.workspace);
   return server;
 }
 
@@ -31,7 +31,7 @@ const httpServer = createServer(async (req, res) => {
     const transport = new SSEServerTransport("/messages", res);
     activeTransports.set(transport.sessionId, transport);
     transport.onclose = () => activeTransports.delete(transport.sessionId);
-    const server = createServerInstance();
+    const server = await createServerInstance();
     await server.connect(transport);
     return;
   }
