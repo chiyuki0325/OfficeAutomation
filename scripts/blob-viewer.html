@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+  <meta charset="UTF-8">
+  <title>Blob Viewer</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; padding: 2rem; background: #f5f5f5; }
+    h1 { margin-bottom: 1rem; font-size: 1.2rem; }
+    textarea {
+      width: 100%; height: 120px; padding: 0.5rem;
+      font-family: monospace; font-size: 0.85rem;
+      border: 1px solid #ccc; border-radius: 4px;
+      resize: vertical;
+    }
+    #output { margin-top: 1rem; }
+    #output img {
+      max-width: 100%; border: 1px solid #ddd;
+      border-radius: 4px; background: #fff;
+    }
+    #error { color: red; margin-top: 0.5rem; }
+  </style>
+</head>
+<body>
+  <h1>Blob → Image Viewer</h1>
+  <textarea id="input" placeholder="粘贴 base64 字符串..."></textarea>
+  <div id="error"></div>
+  <div id="output"></div>
+  <script>
+    const input = document.getElementById("input");
+    const output = document.getElementById("output");
+    const error = document.getElementById("error");
+
+    input.addEventListener("input", () => {
+      error.textContent = "";
+      output.innerHTML = "";
+      const raw = input.value.trim();
+      if (!raw) return;
+
+      try {
+        const img = document.createElement("img");
+        img.src = "data:image/png;base64," + raw;
+        img.onerror = () => { error.textContent = "无法解析为图片"; };
+        output.appendChild(img);
+      } catch (e) {
+        error.textContent = e.message;
+      }
+    });
+  </script>
+</body>
+</html>
