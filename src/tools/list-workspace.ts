@@ -29,7 +29,7 @@ export function register(server: McpServer, workspace: string): void {
         content: [
           {
             type: "text" as const,
-            text: files.length > 0 ? files.join("\n") : "(empty workspace)",
+            text: JSON.stringify(files),
           },
         ],
       };
