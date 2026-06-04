@@ -7,7 +7,7 @@
 ## 工作流总览
 
 ```
-ListWorkspace → OpenDocument → ReadPage（粗读）→ Screenshot（精读，如果模型支持，不支持则采用脚本精读）→ RunScript（修改）→ ReadPage（验证）
+list_workspace → open_document → read_page（粗读）→ Screenshot（精读，如果模型支持，不支持则采用脚本精读）→ run_script（修改）→ read_page（验证）
                                     ↑                                              |
                                     └──────────── 每步修改后必须回到观察 ────────────┘
 ```
@@ -17,7 +17,7 @@ ListWorkspace → OpenDocument → ReadPage（粗读）→ Screenshot（精读�
 ## 1. 列出工作区
 
 ```json
-{ "tool": "ListWorkspace" }
+{ "tool": "list_workspace" }
 ```
 
 返回工作区中所有文件的相对路径列表（JSON 数组）。用于确认目标文档存在。
@@ -27,7 +27,7 @@ ListWorkspace → OpenDocument → ReadPage（粗读）→ Screenshot（精读�
 ## 2. 打开文档
 
 ```json
-{ "tool": "OpenDocument", "path": "报告.docx" }
+{ "tool": "open_document", "path": "报告.docx" }
 ```
 
 - `path`：相对于工作区的文件路径
@@ -36,12 +36,12 @@ ListWorkspace → OpenDocument → ReadPage（粗读）→ Screenshot（精读�
 
 ---
 
-## 3. 粗略阅读：ReadPage
+## 3. 粗略阅读：read_page
 
 按页读取文档结构，返回 XML-like 树。适合快速了解文档整体结构。
 
 ```json
-{ "tool": "ReadPage", "document": "报告", "fromPage": 1, "toPage": 3 }
+{ "tool": "read_page", "document": "报告", "from_page": 1, "to_page": 3 }
 ```
 
 ### 输出结构
@@ -69,29 +69,29 @@ ListWorkspace → OpenDocument → ReadPage（粗读）→ Screenshot（精读�
 | `level` | 标题级别（1-9） |
 | `type` | 形状类型：picture、ole-embedded、horizontal-line 等 |
 
-**提示**：先用 ReadPage 快速扫描全文，定位需要详细查看或修改的段落编号。
+**提示**：先用 read_page 快速扫描全文，定位需要详细查看或修改的段落编号。
 
-### ⚠️ ReadPage 不带格式信息
+### ⚠️ read_page 不带格式信息
 
-ReadPage 只返回文本内容和结构层级（标题/正文/表格），**不返回任何字符格式信息**——看不到加粗、斜体、字号、字体、颜色、段落样式名等。输出中同样以"正文段落"呈现的 `<para>`，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式。
+read_page 只返回文本内容和结构层级（标题/正文/表格），**不返回任何字符格式信息**——看不到加粗、斜体、字号、字体、颜色、段落样式名等。输出中同样以"正文段落"呈现的 `<para>`，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式。
 
-**需要了解格式时，必须用 RunScript 读取：**
+**需要了解格式时，必须用 run_script 读取：**
 
-```javascript
-// 读取指定段落的格式
-const p = doc.Paragraphs.Item(5);
-return {
-  text: p.Range.Text,
-  style: p.Style.NameLocal,           // 段落样式名（如"标题 1""正文"）
-  bold: p.Range.Font.Bold,            // -1=加粗, 0=不加粗, 9999999=混合
-  size: p.Range.Font.Size,            // 字号（pt）
-  color: p.Range.Font.Color,          // 字体颜色
-  fontName: p.Range.Font.Name,        // 字体名称
-  outlineLevel: p.OutlineLevel,       // 大纲级别
-};
+```python
+# 读取指定段落的格式
+p = doc.Paragraphs.Item(5)
+result = {
+    "text": p.Range.Text,
+    "style": p.Style.NameLocal,           # 段落样式名（如"标题 1""正文"）
+    "bold": p.Range.Font.Bold,            # -1=加粗, 0=不加粗, 9999999=混合
+    "size": p.Range.Font.Size,            # 字号（pt）
+    "color": p.Range.Font.Color,          # 字体颜色
+    "fontName": p.Range.Font.Name,        # 字体名称
+    "outlineLevel": p.OutlineLevel,       # 大纲级别
+}
 ```
 
-**规则：观察阶段发现格式问题 → 立即用脚本精确读取格式 → 再决定修改策略。** 不要凭 ReadPage 的输出猜测格式，也不要凭 Screenshot 的视觉外观假设格式参数。
+**规则：观察阶段发现格式问题 → 立即用脚本精确读取格式 → 再决定修改策略。** 不要凭 read_page 的输出猜测格式，也不要凭 Screenshot 的视觉外观假设格式参数。
 
 ---
 
@@ -104,142 +104,142 @@ return {
 { "resource": "screenshot://报告/2-5" }      // 第 2-5 页
 ```
 
-返回 base64 编码的 PNG 图片。结合 ReadPage 的结构信息，精确定位格式和布局问题。
+返回 base64 编码的 PNG 图片。结合 read_page 的结构信息，精确定位格式和布局问题。
 
-**注意：Screenshot 展示的是视觉排版效果，不暴露精确的格式参数**（字号、字体名、样式名、颜色值等）。当需要知道某个文字的具体格式时，仍需用 RunScript 读取。
+**注意：Screenshot 展示的是视觉排版效果，不暴露精确的格式参数**（字号、字体名、样式名、颜色值等）。当需要知道某个文字的具体格式时，仍需用 run_script 读取。
 
 ---
 
-## 5. 精确操作：RunScript
+## 5. 精确操作：run_script
 
-RunScript 暴露两个变量：
+run_script 暴露两个变量：
 - `doc` — Word COM 对象，可调用完整 Word API
 - `bench` — 每个文档独立的临时存储（跨调用持久化），用于暂存中间数据
 
+**重要：通过设置 `result` 变量来返回数据。** 不设置则无返回值。
+
 ### 读取示例
 
-```javascript
-// 获取总段落数
-return doc.Paragraphs.Count;
+```python
+# 获取总段落数
+result = doc.Paragraphs.Count
 
-// 读取第 5 段的文本和样式
-const p = doc.Paragraphs.Item(5);
-return { text: p.Range.Text, style: p.Style.NameLocal };
+# 读取第 5 段的文本和样式
+p = doc.Paragraphs.Item(5)
+result = {"text": p.Range.Text, "style": p.Style.NameLocal}
 
-// 获取光标位置（选区）
-const sel = doc.Selection;
-return { start: sel.Start, end: sel.End, text: sel.Text };
+# 获取光标位置（选区）
+sel = doc.Selection
+result = {"start": sel.Start, "end": sel.End, "text": sel.Text}
 
-// 获取页面数
-return String(doc.BuiltInDocumentProperties("Number of Pages").Value);
+# 获取页面数
+result = str(doc.BuiltInDocumentProperties("Number of Pages").Value)
 
-// 遍历所有表格
-const tables = [];
-for (let i = 1; i <= doc.Tables.Count; i++) {
-  const t = doc.Tables.Item(i);
-  tables.push({ index: i, rows: t.Rows.Count, cols: t.Columns.Count });
-}
-return tables;
+# 遍历所有表格
+tables = []
+for i in range(1, doc.Tables.Count + 1):
+    t = doc.Tables.Item(i)
+    tables.append({"index": i, "rows": t.Rows.Count, "cols": t.Columns.Count})
+result = tables
 ```
 
 ### 修改示例
 
 **重要：行尾必须用 `\r`，不是 `\n`。** Word 用 `\r` 作为段落标记。
 
-```javascript
-// 在文档末尾追加一段
-const range = doc.Content;
-range.InsertAfter("新段落内容\r");
+```python
+# 在文档末尾追加一段
+range = doc.Content
+range.InsertAfter("新段落内容\r")
 
-// 在第 3 段后插入新段落
-const p3 = doc.Paragraphs.Item(3);
-p3.Range.InsertAfter("插入的内容\r");
+# 在第 3 段后插入新段落
+p3 = doc.Paragraphs.Item(3)
+p3.Range.InsertAfter("插入的内容\r")
 
-// 替换第 5 段的文本
-const p5 = doc.Paragraphs.Item(5);
-p5.Range.Text = "替换后的文本\r";
+# 替换第 5 段的文本
+p5 = doc.Paragraphs.Item(5)
+p5.Range.Text = "替换后的文本\r"
 
-// 全局查找替换
-doc.Content.Find.Execute({
-  FindText: "旧文本",
-  ReplaceWith: "新文本",
-  Replace: 2  // wdReplaceAll
-});
+# 全局查找替换
+doc.Content.Find.Execute(
+    FindText="旧文本",
+    ReplaceWith="新文本",
+    Replace=2  # wdReplaceAll
+)
 
-// 设置选区样式
-doc.Selection.Style = doc.Styles("标题 1");
+# 设置选区样式
+doc.Selection.Style = doc.Styles("标题 1")
 
-// 移动光标到文档末尾
-doc.Selection.EndKey(6);  // 6 = wdStory
+# 移动光标到文档末尾
+doc.Selection.EndKey(6)  # 6 = wdStory
 ```
 
 ### 格式感知的插入（推荐）
 
 插入新内容时，**务必先确认光标前一个字符的格式**，避免意外继承非目标格式。这是 Word 操作中最容易出错的环节。
 
-```javascript
-// ✅ 最佳实践：使用 Selection.TypeText，主动控制格式
-const sel = doc.Selection;
-sel.EndKey(6);                          // 跳到文档末尾
-sel.InsertParagraph();                   // 插入空段（继承上一段的段落样式）
-sel.Style = doc.Styles("正文");          // 先设段落样式
-sel.Font.Bold = 0;                       // 确保不加粗
-sel.Font.Italic = 0;                     // 确保不斜体
-sel.Font.Color = -587137025;             // wdColorAutomatic，自动颜色
-sel.TypeText("正文内容。");              // 输入的字符格式完全可控
+```python
+# ✅ 最佳实践：使用 Selection.TypeText，主动控制格式
+sel = doc.Selection
+sel.EndKey(6)                          # 跳到文档末尾
+sel.InsertParagraph()                   # 插入空段（继承上一段的段落样式）
+sel.Style = doc.Styles("正文")          # 先设段落样式
+sel.Font.Bold = 0                       # 确保不加粗
+sel.Font.Italic = 0                     # 确保不斜体
+sel.Font.Color = -587137025             # wdColorAutomatic，自动颜色
+sel.TypeText("正文内容。")              # 输入的字符格式完全可控
 
-// ✅ 批量插入：每段开始时先设样式再打字
-const sel = doc.Selection;
-sel.EndKey(6);
-for (let i = 0; i < sections.length; i++) {
-  sel.InsertParagraph();
-  sel.Style = doc.Styles(sections[i].isHeading ? "标题 2" : "正文");
-  sel.TypeText(sections[i].text);
+# ✅ 批量插入：每段开始时先设样式再打字
+sel = doc.Selection
+sel.EndKey(6)
+for section in sections:
+    sel.InsertParagraph()
+    sel.Style = doc.Styles("标题 2" if section["isHeading"] else "正文")
+    sel.TypeText(section["text"])
+
+# ⚠️ 危险：在不确定前一个字符格式时直接 InsertAfter
+# 如果 para 5 最后一个字符是加粗红色 18pt，InsertAfter 的内容也是加粗红色 18pt！
+# p5 = doc.Paragraphs.Item(5)
+# p5.Range.InsertAfter("\r新内容\r")  # 格式不可预测！
+
+# 🔍 插入前检查光标前一个字符的格式
+sel = doc.Selection
+sel.SetRange(插入点位置, 插入点位置)     # 将光标移到插入点
+prevChar = sel.Previous()                # 扩展选区到前一个字符（可选）
+result = {
+    "text": sel.Text,
+    "bold": sel.Font.Bold,
+    "size": sel.Font.Size,
+    "color": sel.Font.Color,
+    "style": sel.ParagraphFormat.Style.NameLocal,
 }
-
-// ⚠️ 危险：在不确定前一个字符格式时直接 InsertAfter
-// 如果 para 5 最后一个字符是加粗红色 18pt，InsertAfter 的内容也是加粗红色 18pt！
-// const p5 = doc.Paragraphs.Item(5);
-// p5.Range.InsertAfter("\r新内容\r");  // 格式不可预测！
-
-// 🔍 插入前检查光标前一个字符的格式
-const sel = doc.Selection;
-sel.SetRange(插入点位置, 插入点位置);     // 将光标移到插入点
-const prevChar = sel.Previous();           // 扩展选区到前一个字符（可选）
-return {
-  text: sel.Text,
-  bold: sel.Font.Bold,
-  size: sel.Font.Size,
-  color: sel.Font.Color,
-  style: sel.ParagraphFormat.Style.NameLocal,
-};
 ```
 
 ### 读取光标处格式
 
 在修改前，先了解目标位置的当前格式，有助于制定正确的插入策略。
 
-```javascript
-// 读取光标/选区位置的格式信息
-const sel = doc.Selection;
-return {
-  // 选区信息
-  start: sel.Start,
-  end: sel.End,
-  selectedText: sel.Text,
-  // 字符格式
-  bold: sel.Font.Bold,              // -1=加粗, 0=不加粗, 9999999=混合
-  italic: sel.Font.Italic,
-  size: sel.Font.Size,
-  color: sel.Font.Color,            // COM 颜色值（BGR long）
-  name: sel.Font.Name,              // 字体名称
-  // 段落格式
-  style: sel.ParagraphFormat.Style.NameLocal,
-  alignment: sel.ParagraphFormat.Alignment,  // 0=左,1=中,2=右
-  outlineLevel: sel.ParagraphFormat.OutlineLevel,
-  // 段落内当前位置索引
-  range: sel.Range,
-};
+```python
+# 读取光标/选区位置的格式信息
+sel = doc.Selection
+result = {
+    # 选区信息
+    "start": sel.Start,
+    "end": sel.End,
+    "selectedText": sel.Text,
+    # 字符格式
+    "bold": sel.Font.Bold,              # -1=加粗, 0=不加粗, 9999999=混合
+    "italic": sel.Font.Italic,
+    "size": sel.Font.Size,
+    "color": sel.Font.Color,            # COM 颜色值（BGR long）
+    "name": sel.Font.Name,              # 字体名称
+    # 段落格式
+    "style": sel.ParagraphFormat.Style.NameLocal,
+    "alignment": sel.ParagraphFormat.Alignment,  # 0=左,1=中,2=右
+    "outlineLevel": sel.ParagraphFormat.OutlineLevel,
+    # 段落内当前位置索引
+    "range": sel.Range,
+}
 ```
 
 ---
@@ -248,30 +248,30 @@ return {
 
 ### 先观察，再修改
 
-每次修改前，**必须先用 ReadPage 或 Screenshot 确认当前状态**。不要凭记忆操作。
+每次修改前，**必须先用 read_page 或 Screenshot 确认当前状态**。不要凭记忆操作。
 
-ReadPage 只看结构不看格式，Screenshot 只看排版看不到精确的格式参数（字号、样式名、颜色值等）。**涉及格式的修改，修改前必须先用 RunScript 读取目标位置的精确格式。**
+read_page 只看结构不看格式，Screenshot 只看排版看不到精确的格式参数（字号、样式名、颜色值等）。**涉及格式的修改，修改前必须先用 run_script 读取目标位置的精确格式。**
 
 ```
-ReadPage（结构）→ Screenshot（排版，可选）→ RunScript 读格式 → 分析 → RunScript 修改 → ReadPage 验证
+read_page（结构）→ Screenshot（排版，可选）→ run_script 读格式 → 分析 → run_script 修改 → read_page 验证
 ```
 
 ### 小粒度修改
 
-- 每次 RunScript 只做一个原子操作（插入一段、替换一处、设置一个样式）
-- 修改后立即用 ReadPage 验证结果
+- 每次 run_script 只做一个原子操作（插入一段、替换一处、设置一个样式）
+- 修改后立即用 read_page 验证结果
 - 避免一次脚本做多处改动——出错时难以定位问题
 
 ### 行尾用 \r
 
 Word 的段落分隔符是 `\r`（回车），不是 `\n`（换行），也不是 `\r\n`。
 
-```javascript
-// ✅ 正确
-range.InsertAfter("第一段\r第二段\r");
+```python
+# ✅ 正确
+range.InsertAfter("第一段\r第二段\r")
 
-// ❌ 错误
-range.InsertAfter("第一段\n第二段\n");
+# ❌ 错误
+range.InsertAfter("第一段\n第二段\n")
 ```
 
 ### 注意光标位置与格式继承
@@ -285,25 +285,25 @@ Word 的文本插入遵循"格式继承"规则：新插入的文本会继承插�
 - 想在红色文字后继续写红色？光标放在红色文字后面即可
 - 想用正文格式写内容？确保光标前面是正文格式的字符
 
-```javascript
-// ❌ 错误示范：在加粗标题末尾插入正文
-const heading = doc.Paragraphs.Item(1);  // 假设这是加粗的标题
-heading.Range.InsertAfter("新内容\r");    // 新内容也是加粗的！不符合预期
+```python
+# ❌ 错误示范：在加粗标题末尾插入正文
+heading = doc.Paragraphs.Item(1)  # 假设这是加粗的标题
+heading.Range.InsertAfter("新内容\r")    # 新内容也是加粗的！不符合预期
 
-// ✅ 正确做法：先定位到想继承格式的位置，再插入
-// 方法1：移动光标到目标位置后插入
-doc.Selection.SetRange(目标段落开头, 目标段落开头);  // 光标放在目标段落前
-// 此时光标前是上一个段落的格式 → 新文本继承上一个段落的格式
+# ✅ 正确做法：先定位到想继承格式的位置，再插入
+# 方法1：移动光标到目标位置后插入
+doc.Selection.SetRange(目标段落开头, 目标段落开头)  # 光标放在目标段落前
+# 此时光标前是上一个段落的格式 → 新文本继承上一个段落的格式
 
-// 方法2：先插入文本，再单独设置格式
-const newPara = doc.Paragraphs.Item(doc.Paragraphs.Count);
-newPara.Range.Text = "新段落\r";
-newPara.Style = doc.Styles("正文");  // 显式设置样式
+# 方法2：先插入文本，再单独设置格式
+newPara = doc.Paragraphs.Item(doc.Paragraphs.Count)
+newPara.Range.Text = "新段落\r"
+newPara.Style = doc.Styles("正文")  # 显式设置样式
 
-// 方法3：先插入一个无格式的占位符，再写入内容
-doc.Selection.InsertParagraph();      // 插入空段（继承上段段落样式）
-doc.Selection.Style = doc.Styles("正文");  // 设置光标处样式
-doc.Selection.TypeText("新内容");     // 输入的内容就是正文格式
+# 方法3：先插入一个无格式的占位符，再写入内容
+doc.Selection.InsertParagraph()      # 插入空段（继承上段段落样式）
+doc.Selection.Style = doc.Styles("正文")  # 设置光标处样式
+doc.Selection.TypeText("新内容")     # 输入的内容就是正文格式
 ```
 
 **格式继承优先级**（从高到低）：
@@ -318,16 +318,16 @@ doc.Selection.TypeText("新内容");     // 输入的内容就是正文格式
 - `doc.Selection.TypeText()` 在光标处输入，新文本继承光标前一个字符的格式
 - 在样式段落的**最末尾**（段落标记 `\r` 前）插入，新文本继承该段落样式
 
-```javascript
-// 执行操作前，先记录光标位置
-const sel = doc.Selection;
-bench.savedStart = sel.Start;
-bench.savedEnd = sel.End;
+```python
+# 执行操作前，先记录光标位置
+sel = doc.Selection
+bench["savedStart"] = sel.Start
+bench["savedEnd"] = sel.End
 
-// ... 执行插入/修改 ...
+# ... 执行插入/修改 ...
 
-// 需要时恢复选区
-doc.Selection.SetRange(bench.savedStart, bench.savedEnd);
+# 需要时恢复选区
+doc.Selection.SetRange(bench["savedStart"], bench["savedEnd"])
 ```
 
 ---
@@ -337,35 +337,35 @@ doc.Selection.SetRange(bench.savedStart, bench.savedEnd);
 ### 场景：在文档第 2 页的表格后插入一段正文格式的说明文字
 
 ```
-1. ReadPage(document="报告", fromPage=2, toPage=2)
+1. read_page(document="报告", from_page=2, to_page=2)
    → 发现 table index="3" 在第 2 页，后面是 para index="15"
 
-2. RunScript: 读取 para 15 确认内容和格式
-   → const p = doc.Paragraphs.Item(15);
-     return { text: p.Range.Text, style: p.Style.NameLocal };
+2. run_script: 读取 para 15 确认内容和格式
+   → p = doc.Paragraphs.Item(15)
+     result = {"text": p.Range.Text, "style": p.Style.NameLocal}
    → 确认 para 15 是"正文"样式，格式正确
 
-3. RunScript: 在 table 3 后插入（继承 para 15 的正文格式）
-   → const t = doc.Tables.Item(3);
-     // 将光标移到表格后、para 15 之前的位置
-     const insertPos = t.Range.End + 1;  // 表格结束标记之后
-     doc.Selection.SetRange(insertPos, insertPos);
-     // 此时光标前是表格后的段落分隔符，继承正文格式
-     doc.Selection.Style = doc.Styles("正文");  // 显式确保正文样式
-     doc.Selection.TypeText("补充说明文字\r");
+3. run_script: 在 table 3 后插入（继承 para 15 的正文格式）
+   → t = doc.Tables.Item(3)
+     # 将光标移到表格后、para 15 之前的位置
+     insertPos = t.Range.End + 1  # 表格结束标记之后
+     doc.Selection.SetRange(insertPos, insertPos)
+     # 此时光标前是表格后的段落分隔符，继承正文格式
+     doc.Selection.Style = doc.Styles("正文")  # 显式确保正文样式
+     doc.Selection.TypeText("补充说明文字\r")
 
-4. ReadPage(document="报告", fromPage=2, toPage=2)
+4. read_page(document="报告", from_page=2, to_page=2)
    → 确认新段落已插入，样式为"正文"，位置正确
 
-5. Screenshot(报告/2)  // 可选：确认排版效果
+5. Screenshot(报告/2)  # 可选：确认排版效果
 ```
 
 ### 场景：修改标题样式
 
 ```
-1. ReadPage → 找到目标 heading index="7"
-2. RunScript: doc.Paragraphs.Item(7).Style = doc.Styles("标题 2");
-3. ReadPage → 确认标题级别已变更
+1. read_page → 找到目标 heading index="7"
+2. run_script: doc.Paragraphs.Item(7).Style = doc.Styles("标题 2")
+3. read_page → 确认标题级别已变更
 ```
 
 ---
