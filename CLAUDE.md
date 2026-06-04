@@ -10,18 +10,18 @@
 
 ## 包管理器
 
-本项目使用 **pnpm**，请勿使用 npm 或 yarn。
+本项目使用 **uv**，请勿使用 pip 或 poetry。
 
 ## 模块系统
 
-本项目使用 **ESM**（`"type": "module"`），import 时请使用 `.js` 后缀。
+本项目使用 **Python 3.10+**，源码位于 `src/office_automation/`。
 
 ## 常用命令
 
 ```bash
-pnpm run build    # 编译 TypeScript
-pnpm run start    # 运行服务器
-pnpm run watch    # 监听模式编译
+uv sync                        # 安装依赖
+uv run office-automation .     # 运行服务器（当前目录作为工作区）
+uv run mcp dev src/office_automation/__main__.py  # MCP Inspector 调试
 ```
 
 ## 提交规范

@@ -1,5 +1,7 @@
-node_modules/
-build/
-*.js
-!.gitignore
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+dist/
+*.egg-info/
 references/
