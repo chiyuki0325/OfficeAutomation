@@ -50,6 +50,10 @@ Co-Authored-By: DeepSeek V4 Pro
 
 **注意**: 由于你是编码智能体，每个 commit message 末尾必须包含 `Co-Authored-By` trailer。模型名称需要参考 `You are powered by the model (实际的模型名称)`，不应该无脑认为自己是 `Claude Opus 4.8`。
 
+## 架构文档
+
+项目架构记录在 [`docs/arch.md`](docs/arch.md)。当项目结构、模块划分、传输方式等发生变化时，需同步更新该文档。
+
 ## references 文件夹
 
 存放开发过程中需要参考的技术文档、规范说明等资料。这些文件是辅助开发的参考资料，不应作为源代码的一部分进行编译或部署。
