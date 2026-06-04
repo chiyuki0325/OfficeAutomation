@@ -29,7 +29,6 @@ const httpServer = createServer(async (req, res) => {
     activeTransports.set(transport.sessionId, transport);
     transport.onclose = () => activeTransports.delete(transport.sessionId);
     await server.connect(transport);
-    await transport.start();
     return;
   }
 

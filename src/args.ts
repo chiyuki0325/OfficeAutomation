@@ -1,5 +1,6 @@
 import { stat } from "node:fs/promises";
-import { resolve } from "node:path";
+import { resolve, join } from "node:path";
+import { homedir } from "node:os";
 
 export interface ServerArgs {
   workspace: string;
@@ -62,7 +63,11 @@ export async function parseArgs(argv: string[]): Promise<ServerArgs> {
     usage();
   }
 
-  const resolved = resolve(workspace);
+  // Expand ~ to home directory (PowerShell doesn't do this automatically)
+  const expanded = workspace.startsWith("~")
+    ? join(homedir(), workspace.slice(1))
+    : workspace;
+  const resolved = resolve(expanded);
   try {
     const s = await stat(resolved);
     if (!s.isDirectory()) {
