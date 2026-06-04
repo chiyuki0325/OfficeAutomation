@@ -21,7 +21,9 @@ OfficeAutomation/
 │   │   └── export-xml.ts       # ReadPage 工具
 │   └── resources/
 │       ├── index.ts        # 资源注册入口
-│       └── page-screenshot.ts  # 页面截图资源
+│       ├── page-screenshot.ts  # 页面截图资源
+│       └── prompts.ts      # Prompts 资源（列出/读取 prompts/ 下的 .md 文件）
+├── prompts/                # Prompt 文件目录（.md 文件，通过 MCP 资源暴露）
 ├── scripts/
 │   └── blob-viewer.html    # Base64 图片查看器
 ├── docs/
@@ -110,8 +112,13 @@ return bench;
 | URI 模板 | 文件 | 说明 |
 |----------|------|------|
 | `screenshot://{document}/{pages}` | `page-screenshot.ts` | 按页面范围截图，返回 base64 PNG |
+| `prompt://{filename}` | `prompts.ts` | 列出并读取 `prompts/` 目录下的 `.md` 文件 |
 
 流程：Word 导出 PDF → node-poppler 的 pdfToCairo 转 PNG → 返回 base64 blob。
+
+### Prompts 资源
+
+`prompts.ts` 将工作区下 `prompts/` 目录中的 `.md` 文件作为 MCP 资源暴露。支持 `list` 操作列出所有可用 prompt，读取时返回 Markdown 内容。
 
 ## 依赖
 
