@@ -6,13 +6,21 @@ import json
 from typing import Any
 
 from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult, TextContent
 
 from ..documents import document_manager
 
 
+def _text(text: str, *, error: bool = False) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text=text)],
+        isError=error,
+    )
+
+
 def register(mcp: FastMCP, _workspace: str) -> None:
     @mcp.tool()
-    def run_script(document: str, script: str) -> str:
+    def run_script(document: str, script: str) -> CallToolResult:
         """Run custom Python with access to doc (Word COM object) and bench (per-document storage).
 
         Args:
@@ -22,11 +30,11 @@ def register(mcp: FastMCP, _workspace: str) -> None:
         """
         doc = document_manager.get(document)
         if not doc:
-            return f'Error: document "{document}" not found. Use OpenDocument first.'
+            return _text(f'Error: document "{document}" not found. Use OpenDocument first.', error=True)
 
         bench = document_manager.get_bench(document)
         if bench is None:
-            return f'Error: bench not found for "{document}"'
+            return _text(f'Error: bench not found for "{document}"', error=True)
 
         try:
             namespace: dict[str, Any] = {"doc": doc, "bench": bench, "result": None}
@@ -34,7 +42,8 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             result = namespace.get("result")
 
             if result is not None:
-                return json.dumps(result, indent=2, default=str, ensure_ascii=False)
-            return "(no return value — set `result` variable to return data)"
+                text = json.dumps(result, indent=2, default=str, ensure_ascii=False)
+                return _text(text)
+            return _text("(no return value — set `result` variable to return data)")
         except Exception as err:
-            return f"Script error: {err}"
+            return _text(f"Script error: {err}", error=True)

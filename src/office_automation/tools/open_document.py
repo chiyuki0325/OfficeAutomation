@@ -5,14 +5,22 @@ from pathlib import Path
 
 import win32com.client
 from mcp.server.fastmcp import FastMCP
+from mcp.types import CallToolResult, TextContent
 
 from ..doc_id import generate_doc_id
 from ..documents import document_manager
 
 
+def _text(text: str, *, error: bool = False) -> CallToolResult:
+    return CallToolResult(
+        content=[TextContent(type="text", text=text)],
+        isError=error,
+    )
+
+
 def register(mcp: FastMCP, workspace: str) -> None:
     @mcp.tool()
-    def open_document(path: str) -> str:
+    def open_document(path: str) -> CallToolResult:
         """Open a Word document and store its reference.
 
         Args:
@@ -24,22 +32,23 @@ def register(mcp: FastMCP, workspace: str) -> None:
 
         # Validate file exists
         if not abs_path.exists():
-            return f"Error: file not found: {path}"
+            return _text(f"Error: file not found: {path}", error=True)
         if abs_path.is_dir():
-            return f"Error: {path} is a directory, not a file"
+            return _text(f"Error: {path} is a directory, not a file", error=True)
 
         # Derive document name and ID
         name = abs_path.stem
         doc_id = generate_doc_id(name)
 
         if document_manager.has(doc_id):
-            return f'Document "{name}" (id: {doc_id}) is already open'
+            return _text(f'Document "{name}" (id: {doc_id}) is already open')
 
         try:
             word = win32com.client.Dispatch("Word.Application")
             word.Visible = True
             doc = word.Documents.Open(str(abs_path))
             document_manager.add(doc_id, name, doc)
-            return json.dumps({"id": doc_id, "name": name, "path": path}, indent=2, ensure_ascii=False)
+            data = json.dumps({"id": doc_id, "name": name, "path": path}, indent=2, ensure_ascii=False)
+            return _text(data)
         except Exception as err:
-            return f"Error opening document: {err}"
+            return _text(f"Error opening document: {err}", error=True)
