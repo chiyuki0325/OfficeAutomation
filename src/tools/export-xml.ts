@@ -4,63 +4,164 @@ import { documentManager } from "../documents.js";
 
 // Word constants
 const wdActiveEndPageNumber = 3;
-const wdFirstCharacterColumnNumber = 9;
 const wdHeadingLevel1 = 1;
 const wdHeadingLevel9 = 9;
+const wdInlineShapePicture = 3;
+const wdInlineShapeLinkedPicture = 4;
+const wdInlineShapeLinkedOLEObject = 1;
+const wdInlineShapeEmbeddedOLEObject = 2;
+const wdInlineShapeHorizontalLine = 7;
 
 interface ParagraphInfo {
   index: number;
   page: number;
   text: string;
-  outlineLevel: number; // 0 = body text, 1-9 = heading
-  column: number;
+  outlineLevel: number;
 }
 
-function escapeXml(text: string): string {
+interface InlineShapeInfo {
+  index: number;
+  page: number;
+  type: number;
+  width: number;
+  height: number;
+  altText: string;
+}
+
+interface TableInfo {
+  index: number;
+  page: number;
+  rows: number;
+  cols: number;
+  html: string;
+}
+
+function escapeHtml(text: string): string {
   return text
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&apos;");
+    .replace(/"/g, "&quot;");
 }
 
-function buildXmlTree(paragraphs: ParagraphInfo[]): string {
+function inlineShapeTypeName(type: number): string {
+  switch (type) {
+    case wdInlineShapeEmbeddedOLEObject: return "ole-embedded";
+    case wdInlineShapeLinkedOLEObject: return "ole-linked";
+    case wdInlineShapePicture: return "picture";
+    case wdInlineShapeLinkedPicture: return "picture-linked";
+    case wdInlineShapeHorizontalLine: return "horizontal-line";
+    default: return `unknown-${type}`;
+  }
+}
+
+function renderTable(table: any, index: number): TableInfo {
+  const rows = table.Rows.Count;
+  const cols = table.Columns.Count;
+  const page = table.Range.Information(wdActiveEndPageNumber);
+
   const lines: string[] = [];
-  lines.push('<?xml version="1.0" encoding="utf-8"?>');
+  lines.push(`<table index="${index}" rows="${rows}" cols="${cols}">`);
+
+  for (let r = 1; r <= rows; r++) {
+    lines.push("  <tr>");
+    for (let c = 1; c <= cols; c++) {
+      let cellText = "";
+      try {
+        cellText = table.Cell(r, c).Range.Text ?? "";
+      } catch {
+        // merged cells may throw
+      }
+      // Strip trailing \r from cell text
+      cellText = cellText.replace(/\r$/, "").trim();
+      lines.push(`    <td>${escapeHtml(cellText)}</td>`);
+    }
+    lines.push("  </tr>");
+  }
+
+  lines.push("</table>");
+
+  return { index, page, rows, cols, html: lines.join("\n") };
+}
+
+function buildOutput(paragraphs: ParagraphInfo[], shapes: InlineShapeInfo[], tables: TableInfo[]): string {
+  const lines: string[] = [];
   lines.push("<document>");
 
-  // Track heading stack for nesting
-  const stack: { level: number; indent: string }[] = [];
+  // Group by page
+  const pageParas = new Map<number, ParagraphInfo[]>();
+  for (const p of paragraphs) {
+    const arr = pageParas.get(p.page) ?? [];
+    arr.push(p);
+    pageParas.set(p.page, arr);
+  }
+
+  const pageShapes = new Map<number, InlineShapeInfo[]>();
+  for (const s of shapes) {
+    const arr = pageShapes.get(s.page) ?? [];
+    arr.push(s);
+    pageShapes.set(s.page, arr);
+  }
+
+  const pageTables = new Map<number, TableInfo[]>();
+  for (const t of tables) {
+    const arr = pageTables.get(t.page) ?? [];
+    arr.push(t);
+    pageTables.set(t.page, arr);
+  }
+
+  const allPages = new Set([...pageParas.keys(), ...pageShapes.keys(), ...pageTables.keys()]);
+
   let indent = "  ";
+  const stack: { level: number }[] = [];
 
-  for (const para of paragraphs) {
-    const level = para.outlineLevel;
-    const text = escapeXml(para.text.trim());
-
-    // Close headings of equal or deeper level
-    while (stack.length > 0 && stack[stack.length - 1].level >= level) {
+  function closeToLevel(targetLevel: number) {
+    while (stack.length > 0 && stack[stack.length - 1].level >= targetLevel) {
       stack.pop();
-      indent = stack.length > 0 ? "  ".repeat(stack.length + 1) : "  ";
-      lines.push(`${indent}</heading>`);
-    }
-
-    if (level >= wdHeadingLevel1 && level <= wdHeadingLevel9) {
-      // Heading element
-      lines.push(`${indent}<heading para="${para.index}" page="${para.page}" level="${level}">${text}`);
-      stack.push({ level, indent });
       indent = "  ".repeat(stack.length + 1);
-    } else {
-      // Body paragraph
-      lines.push(`${indent}<para index="${para.index}" page="${para.page}">${text}</para>`);
+      lines.push(`${indent}</heading>`);
     }
   }
 
-  // Close any remaining open headings
-  while (stack.length > 0) {
-    stack.pop();
-    indent = stack.length > 0 ? "  ".repeat(stack.length + 1) : "  ";
-    lines.push(`${indent}</heading>`);
+  for (const page of [...allPages].sort((a, b) => a - b)) {
+    lines.push(`  <page number="${page}">`);
+    indent = "    ";
+    stack.length = 0;
+
+    // Inline shapes
+    for (const shape of pageShapes.get(page) ?? []) {
+      const alt = shape.altText ? ` alt="${escapeHtml(shape.altText)}"` : "";
+      lines.push(`${indent}<inlineshape index="${shape.index}" type="${inlineShapeTypeName(shape.type)}" width="${Math.round(shape.width)}" height="${Math.round(shape.height)}"${alt}/>`);
+    }
+
+    // Paragraphs
+    for (const para of pageParas.get(page) ?? []) {
+      const level = para.outlineLevel;
+      const text = escapeHtml(para.text.trim());
+
+      closeToLevel(level);
+
+      if (level >= wdHeadingLevel1 && level <= wdHeadingLevel9) {
+        lines.push(`${indent}<heading index="${para.index}" level="${level}">${text}`);
+        stack.push({ level });
+        indent = "  ".repeat(stack.length + 2);
+      } else {
+        lines.push(`${indent}<para index="${para.index}">${text}</para>`);
+      }
+    }
+
+    // Tables (rendered as HTML)
+    for (const table of pageTables.get(page) ?? []) {
+      closeToLevel(0);
+      // Indent table HTML
+      const tableLines = table.html.split("\n");
+      for (const tl of tableLines) {
+        lines.push(`${indent}${tl}`);
+      }
+    }
+
+    closeToLevel(0);
+    lines.push("  </page>");
   }
 
   lines.push("</document>");
@@ -69,8 +170,8 @@ function buildXmlTree(paragraphs: ParagraphInfo[]): string {
 
 export function register(server: McpServer, _workspace: string): void {
   server.tool(
-    "ExportXml",
-    "Export document structure as XML tree with paragraph numbers, filtered by page range",
+    "ReadPage",
+    "Read document pages as an XML-like tree with paragraphs, inline shapes, and tables (HTML). All indices start from 1.",
     {
       document: z.string().describe("Name of the opened document"),
       fromPage: z.number().int().min(1).describe("Start page number (inclusive)"),
@@ -93,47 +194,75 @@ export function register(server: McpServer, _workspace: string): void {
       }
 
       try {
+        // Paragraphs
         const paragraphs = doc.Paragraphs;
-        const count = paragraphs.Count;
+        const paraCount = paragraphs.Count;
         const result: ParagraphInfo[] = [];
 
-        for (let i = 1; i <= count; i++) {
+        for (let i = 1; i <= paraCount; i++) {
           const para = paragraphs.Item(i);
           const range = para.Range;
           const page = range.Information(wdActiveEndPageNumber);
 
-          // Skip paragraphs outside page range
           if (page < fromPage) continue;
-          if (page > toPage) break; // Pages are ordered, safe to break
+          if (page > toPage) break;
 
           const text = range.Text ?? "";
-          if (text.trim().length === 0) continue; // Skip empty paragraphs
+          if (text.trim().length === 0) continue;
 
-          const outlineLevel = para.OutlineLevel;
-          const column = range.Information(wdFirstCharacterColumnNumber);
+          result.push({ index: i, page, text, outlineLevel: para.OutlineLevel });
+        }
 
-          result.push({
+        // Inline shapes
+        const inlineShapes = doc.InlineShapes;
+        const shapeCount = inlineShapes.Count;
+        const shapes: InlineShapeInfo[] = [];
+
+        for (let i = 1; i <= shapeCount; i++) {
+          const shape = inlineShapes.Item(i);
+          const page = shape.Range.Information(wdActiveEndPageNumber);
+
+          if (page < fromPage) continue;
+          if (page > toPage) break;
+
+          shapes.push({
             index: i,
             page,
-            text,
-            outlineLevel,
-            column,
+            type: shape.Type,
+            width: shape.Width,
+            height: shape.Height,
+            altText: shape.AlternativeText ?? "",
           });
         }
 
-        if (result.length === 0) {
+        // Tables
+        const tables = doc.Tables;
+        const tableCount = tables.Count;
+        const tableResult: TableInfo[] = [];
+
+        for (let i = 1; i <= tableCount; i++) {
+          const table = tables.Item(i);
+          const page = table.Range.Information(wdActiveEndPageNumber);
+
+          if (page < fromPage) continue;
+          if (page > toPage) break;
+
+          tableResult.push(renderTable(table, i));
+        }
+
+        if (result.length === 0 && shapes.length === 0 && tableResult.length === 0) {
           return {
-            content: [{ type: "text" as const, text: `No paragraphs found on pages ${fromPage}-${toPage}` }],
+            content: [{ type: "text" as const, text: `No content found on pages ${fromPage}-${toPage}` }],
           };
         }
 
-        const xml = buildXmlTree(result);
+        const output = buildOutput(result, shapes, tableResult);
         return {
-          content: [{ type: "text" as const, text: xml }],
+          content: [{ type: "text" as const, text: output }],
         };
       } catch (err) {
         return {
-          content: [{ type: "text" as const, text: `Error exporting XML: ${err}` }],
+          content: [{ type: "text" as const, text: `Error reading pages: ${err}` }],
           isError: true,
         };
       }

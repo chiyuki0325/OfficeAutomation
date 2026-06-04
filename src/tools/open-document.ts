@@ -46,7 +46,7 @@ export function register(server: McpServer, workspace: string): void {
         // Import winax to register global.ActiveXObject
         await import("winax");
         const word = new ActiveXObject("Word.Application", { activate: false });
-        word.Visible = false;
+        word.Visible = true;
         const doc = word.Documents.Open(absPath);
         documentManager.add(name, doc);
 

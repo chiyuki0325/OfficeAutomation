@@ -55,7 +55,7 @@ office-automation [options] <workspace>
 |------|------|------|
 | `ListWorkspace` | `list-workspace.ts` | 递归列出工作区中的所有文件 |
 | `OpenDocument` | `open-document.ts` | 打开 Word 文档并存入文档管理器 |
-| `ExportXml` | `export-xml.ts` | 按页面范围导出带段号的 XML 文档树 |
+| `ReadPage` | `export-xml.ts` | 按页面范围读取文档，输出 XML-like 树结构 |
 
 ## 依赖
 
