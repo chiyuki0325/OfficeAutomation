@@ -5,6 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { parseArgs } from "./args.js";
 import { registerAllTools } from "./tools/index.js";
+import { registerAllResources } from "./resources/index.js";
 
 const args = await parseArgs(process.argv);
 console.error(`Workspace: ${args.workspace}`);
@@ -16,6 +17,7 @@ function createServerInstance(): McpServer {
     version: "1.0.0",
   });
   registerAllTools(server, args.workspace);
+  registerAllResources(server, args.workspace);
   return server;
 }
 

@@ -12,11 +12,17 @@
     "start": "node build/index.js",
     "watch": "tsc --watch"
   },
-  "keywords": ["mcp", "office", "automation", "winax"],
+  "keywords": [
+    "mcp",
+    "office",
+    "automation",
+    "winax"
+  ],
   "author": "",
   "license": "ISC",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "node-poppler": "^9.1.2",
     "winax": "^3.6.9",
     "zod": "^3.25.76"
   },
