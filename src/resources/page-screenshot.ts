@@ -20,10 +20,10 @@ export function register(server: McpServer, _workspace: string): void {
     new ResourceTemplate("screenshot://{document}/{pages}", {
       list: undefined,
     }),
-    async (uri, { document: docName, pages }) => {
-      const doc = documentManager.get(docName as string);
+    async (uri, { document: docId, pages }) => {
+      const doc = documentManager.get(docId as string);
       if (!doc) {
-        throw new Error(`Document "${docName}" not found. Use OpenDocument first.`);
+        throw new Error(`Document "${docId}" not found. Use OpenDocument first.`);
       }
 
       // Parse page range "1-3" or "2"
@@ -49,8 +49,8 @@ export function register(server: McpServer, _workspace: string): void {
       await mkdir(tempDir, { recursive: true });
 
       const timestamp = Date.now();
-      const pdfPath = join(tempDir, `${docName}-${timestamp}.pdf`);
-      const outputPrefix = join(tempDir, `${docName}-${timestamp}`);
+      const pdfPath = join(tempDir, `${docId}-${timestamp}.pdf`);
+      const outputPrefix = join(tempDir, `${docId}-${timestamp}`);
 
       try {
         // Export Word doc to PDF

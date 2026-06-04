@@ -1,28 +1,32 @@
 /**
  * Manages opened document references.
- * Documents are keyed by a human-readable name (typically filename without extension).
+ * Documents are keyed by a generated ID (from generateDocId).
  */
 class DocumentManager {
-  private docs = new Map<string, any>();
+  private docs = new Map<string, { name: string; doc: any }>();
 
-  add(name: string, doc: any): void {
-    this.docs.set(name, doc);
+  add(id: string, name: string, doc: any): void {
+    this.docs.set(id, { name, doc });
   }
 
-  get(name: string): any | undefined {
-    return this.docs.get(name);
+  get(id: string): any | undefined {
+    return this.docs.get(id)?.doc;
   }
 
-  has(name: string): boolean {
-    return this.docs.has(name);
+  getName(id: string): string | undefined {
+    return this.docs.get(id)?.name;
   }
 
-  list(): string[] {
-    return [...this.docs.keys()];
+  has(id: string): boolean {
+    return this.docs.has(id);
   }
 
-  remove(name: string): boolean {
-    return this.docs.delete(name);
+  list(): Array<{ id: string; name: string }> {
+    return [...this.docs.entries()].map(([id, { name }]) => ({ id, name }));
+  }
+
+  remove(id: string): boolean {
+    return this.docs.delete(id);
   }
 }
 

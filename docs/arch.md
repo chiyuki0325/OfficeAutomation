@@ -48,7 +48,19 @@ office-automation [options] <workspace>
 
 ## 文档管理器
 
-`DocumentManager` 维护已打开文档的引用，以文档名（不含扩展名）为 key 存储 COM 对象。工具模块通过 `documentManager` 单例访问。
+`DocumentManager` 维护已打开文档的引用，以文档 ID 为 key 存储 COM 对象。工具模块通过 `documentManager` 单例访问。
+
+### 文档 ID 生成规则
+
+由 `generateDocId()` 生成（`src/doc-id.ts`）：
+1. 中文转拼音（normal 风格，无声调）
+2. 小写
+3. 去除非字母数字字符（保留空格）
+4. 空格转连字符
+5. 合并多个连字符
+6. 去除首尾连字符
+
+示例：`"测试文档 2024"` → `"ceshiwendang-2024"`
 
 ## 工具
 
@@ -76,6 +88,7 @@ office-automation [options] <workspace>
 - `winax` — Windows COM 自动化
 - `zod` — Schema 验证
 - `node-poppler` — PDF 转图片
+- `pinyin` — 中文转拼音
 
 ## 模块系统
 

@@ -173,15 +173,15 @@ export function register(server: McpServer, _workspace: string): void {
     "ReadPage",
     "Read document pages as an XML-like tree with paragraphs, inline shapes, and tables (HTML). All indices start from 1.",
     {
-      document: z.string().describe("Name of the opened document"),
+      document: z.string().describe("Document ID (from OpenDocument)"),
       fromPage: z.number().int().min(1).describe("Start page number (inclusive)"),
       toPage: z.number().int().min(1).describe("End page number (inclusive)"),
     },
-    async ({ document: docName, fromPage, toPage }) => {
-      const doc = documentManager.get(docName);
+    async ({ document: docId, fromPage, toPage }) => {
+      const doc = documentManager.get(docId);
       if (!doc) {
         return {
-          content: [{ type: "text" as const, text: `Error: document "${docName}" not found. Use OpenDocument first.` }],
+          content: [{ type: "text" as const, text: `Error: document "${docId}" not found. Use OpenDocument first.` }],
           isError: true,
         };
       }

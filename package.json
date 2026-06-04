@@ -23,6 +23,7 @@
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.29.0",
     "node-poppler": "^9.1.2",
+    "pinyin": "^4.0.0",
     "winax": "^3.6.9",
     "zod": "^3.25.76"
   },
