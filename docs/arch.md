@@ -15,7 +15,8 @@ OfficeAutomation/
 │   └── tools/
 │       ├── index.ts      # 工具注册入口
 │       ├── list-workspace.ts  # ListWorkspace 工具
-│       └── open-document.ts   # OpenDocument 工具
+│       ├── open-document.ts   # OpenDocument 工具
+│       └── export-xml.ts      # ExportXml 工具
 ├── docs/
 │   └── arch.md           # 本文档
 ├── references/           # 开发参考资料（不参与编译）
@@ -54,6 +55,7 @@ office-automation [options] <workspace>
 |------|------|------|
 | `ListWorkspace` | `list-workspace.ts` | 递归列出工作区中的所有文件 |
 | `OpenDocument` | `open-document.ts` | 打开 Word 文档并存入文档管理器 |
+| `ExportXml` | `export-xml.ts` | 按页面范围导出带段号的 XML 文档树 |
 
 ## 依赖
 
