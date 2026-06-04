@@ -9,13 +9,18 @@ OfficeAutomation 是一个 MCP 服务器，通过 SSE 传输让 AI 像人类一�
 ```
 OfficeAutomation/
 ├── src/
-│   ├── index.ts        # 服务器入口，SSE HTTP + MCP 工具注册
-│   └── args.ts         # 命令行参数解析模块
+│   ├── index.ts          # 服务器入口，SSE HTTP + 工具注册
+│   ├── args.ts           # 命令行参数解析模块
+│   ├── documents.ts      # 文档管理器（维护已打开文档引用）
+│   └── tools/
+│       ├── index.ts      # 工具注册入口
+│       ├── list-workspace.ts  # ListWorkspace 工具
+│       └── open-document.ts   # OpenDocument 工具
 ├── docs/
-│   └── arch.md         # 本文档
-├── references/         # 开发参考资料（不参与编译）
-├── build/              # 编译输出（gitignore）
-├── CLAUDE.md           # 项目指令
+│   └── arch.md           # 本文档
+├── references/           # 开发参考资料（不参与编译）
+├── build/                # 编译输出（gitignore）
+├── CLAUDE.md             # 项目指令
 ├── package.json
 └── tsconfig.json
 ```
@@ -37,16 +42,23 @@ office-automation [options] <workspace>
 -p, --port <port>      监听端口（默认 3000）
 ```
 
+## 文档管理器
+
+`DocumentManager` 维护已打开文档的引用，以文档名（不含扩展名）为 key 存储 COM 对象。工具模块通过 `documentManager` 单例访问。
+
 ## 工具
 
-| 名称 | 说明 |
-|------|------|
-| `ListWorkspace` | 递归列出工作区中的所有文件 |
+每个工具位于 `src/tools/` 下独立文件，导出 `register(server, workspace)` 函数。
+
+| 名称 | 文件 | 说明 |
+|------|------|------|
+| `ListWorkspace` | `list-workspace.ts` | 递归列出工作区中的所有文件 |
+| `OpenDocument` | `open-document.ts` | 打开 Word 文档并存入文档管理器 |
 
 ## 依赖
 
 - `@modelcontextprotocol/sdk` — MCP 协议 SDK
-- `winax` — Windows COM 自动化（后续使用）
+- `winax` — Windows COM 自动化
 - `zod` — Schema 验证
 
 ## 模块系统

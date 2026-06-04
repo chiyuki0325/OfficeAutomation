@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 
 import { createServer } from "node:http";
-import { readdir } from "node:fs/promises";
-import { join, relative } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { SSEServerTransport } from "@modelcontextprotocol/sdk/server/sse.js";
 import { parseArgs } from "./args.js";
+import { registerAllTools } from "./tools/index.js";
 
 const args = await parseArgs(process.argv);
 console.error(`Workspace: ${args.workspace}`);
@@ -17,38 +16,7 @@ const server = new McpServer({
   version: "1.0.0",
 });
 
-server.tool(
-  "ListWorkspace",
-  "List all files in the workspace directory recursively",
-  {},
-  async () => {
-    const files: string[] = [];
-
-    async function walk(dir: string) {
-      const entries = await readdir(dir, { withFileTypes: true });
-      for (const entry of entries) {
-        const full = join(dir, entry.name);
-        if (entry.isDirectory()) {
-          await walk(full);
-        } else {
-          files.push(relative(args.workspace, full));
-        }
-      }
-    }
-
-    await walk(args.workspace);
-    files.sort();
-
-    return {
-      content: [
-        {
-          type: "text" as const,
-          text: files.length > 0 ? files.join("\n") : "(empty workspace)",
-        },
-      ],
-    };
-  }
-);
+registerAllTools(server, args.workspace);
 
 // --- SSE HTTP server ---
 const activeTransports = new Map<string, SSEServerTransport>();
