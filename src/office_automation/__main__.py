@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from pathlib import Path
 
@@ -38,11 +39,8 @@ def parse_args() -> argparse.Namespace:
 def main() -> None:
     args = parse_args()
 
-    # Expand ~ and resolve
-    ws = args.workspace
-    if ws.startswith("~"):
-        ws = str(Path.home() / ws[1:])
-    workspace = str(Path(ws).resolve())
+    # Expand ~ and resolve (os.path.expanduser works on Windows)
+    workspace = str(Path(os.path.expanduser(args.workspace)).resolve())
 
     if not Path(workspace).is_dir():
         print(f"Error: {workspace} is not a directory", file=sys.stderr)
@@ -51,11 +49,11 @@ def main() -> None:
     print(f"Workspace: {workspace}", file=sys.stderr)
     print(f"Listen:    {args.host}:{args.port}", file=sys.stderr)
 
-    mcp = FastMCP("office-automation")
+    mcp = FastMCP("office-automation", host=args.host, port=args.port)
     register_all_tools(mcp, workspace)
     register_all_resources(mcp, workspace)
 
-    mcp.run(transport="sse", host=args.host, port=args.port)
+    mcp.run(transport="sse")
 
 
 if __name__ == "__main__":
