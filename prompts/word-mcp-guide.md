@@ -7,7 +7,7 @@
 ## 工作流总览
 
 ```
-list_workspace → open_document → read_page（粗读）→ Screenshot（精读，如果模型支持，不支持则采用脚本精读）→ run_script（修改）→ read_page（验证）
+list_workspace → open_document → read_page（粗读）→ screenshot（精读，如果模型支持，不支持则采用脚本精读）→ run_script（修改）→ read_page（验证）
                                     ↑                                              |
                                     └──────────── 每步修改后必须回到观察 ────────────┘
 ```
@@ -41,7 +41,7 @@ list_workspace → open_document → read_page（粗读）→ Screenshot（精�
 按页读取文档结构，返回 XML-like 树。适合快速了解文档整体结构。
 
 ```json
-{ "tool": "read_page", "document": "报告", "from_page": 1, "to_page": 3 }
+{ "tool": "read_page", "document": "baogao", "from_page": 1, "to_page": 3 }
 ```
 
 ### 输出结构
@@ -91,7 +91,7 @@ result = {
 }
 ```
 
-**规则：观察阶段发现格式问题 → 立即用脚本精确读取格式 → 再决定修改策略。** 不要凭 read_page 的输出猜测格式，也不要凭 Screenshot 的视觉外观假设格式参数。
+**规则：观察阶段发现格式问题 → 立即用脚本精确读取格式 → 再决定修改策略。** 不要凭 read_page 的输出猜测格式，也不要凭 screenshot 的视觉外观假设格式参数。
 
 ---
 
@@ -100,13 +100,13 @@ result = {
 当需要查看精确排版、图片内容、表格细节时，使用截图资源获取页面的 PNG 图像。
 
 ```json
-{ "resource": "screenshot://报告/3" }        // 第 3 页
-{ "resource": "screenshot://报告/2-5" }      // 第 2-5 页
+{ "resource": "screenshot://baogao/3" }        // 第 3 页
+{ "resource": "screenshot://baogao/2-5" }      // 第 2-5 页
 ```
 
-返回 base64 编码的 PNG 图片。结合 read_page 的结构信息，精确定位格式和布局问题。
+返回 PNG 图片（多页纵向拼接）。结合 read_page 的结构信息，精确定位格式和布局问题。
 
-**注意：Screenshot 展示的是视觉排版效果，不暴露精确的格式参数**（字号、字体名、样式名、颜色值等）。当需要知道某个文字的具体格式时，仍需用 run_script 读取。
+**注意：screenshot 展示的是视觉排版效果，不暴露精确的格式参数**（字号、字体名、样式名、颜色值等）。当需要知道某个文字的具体格式时，仍需用 run_script 读取。
 
 ---
 
@@ -248,12 +248,12 @@ result = {
 
 ### 先观察，再修改
 
-每次修改前，**必须先用 read_page 或 Screenshot 确认当前状态**。不要凭记忆操作。
+每次修改前，**必须先用 read_page 或 screenshot 确认当前状态**。不要凭记忆操作。
 
-read_page 只看结构不看格式，Screenshot 只看排版看不到精确的格式参数（字号、样式名、颜色值等）。**涉及格式的修改，修改前必须先用 run_script 读取目标位置的精确格式。**
+read_page 只看结构不看格式，screenshot 只看排版看不到精确的格式参数（字号、样式名、颜色值等）。**涉及格式的修改，修改前必须先用 run_script 读取目标位置的精确格式。**
 
 ```
-read_page（结构）→ Screenshot（排版，可选）→ run_script 读格式 → 分析 → run_script 修改 → read_page 验证
+read_page（结构）→ screenshot（排版，可选）→ run_script 读格式 → 分析 → run_script 修改 → read_page 验证
 ```
 
 ### 小粒度修改
@@ -337,7 +337,7 @@ doc.Selection.SetRange(bench["savedStart"], bench["savedEnd"])
 ### 场景：在文档第 2 页的表格后插入一段正文格式的说明文字
 
 ```
-1. read_page(document="报告", from_page=2, to_page=2)
+1. read_page(document="baogao", from_page=2, to_page=2)
    → 发现 table index="3" 在第 2 页，后面是 para index="15"
 
 2. run_script: 读取 para 15 确认内容和格式
@@ -354,10 +354,10 @@ doc.Selection.SetRange(bench["savedStart"], bench["savedEnd"])
      doc.Selection.Style = doc.Styles("正文")  # 显式确保正文样式
      doc.Selection.TypeText("补充说明文字\r")
 
-4. read_page(document="报告", from_page=2, to_page=2)
+4. read_page(document="baogao", from_page=2, to_page=2)
    → 确认新段落已插入，样式为"正文"，位置正确
 
-5. Screenshot(报告/2)  # 可选：确认排版效果
+5. screenshot://baogao/2  # 可选：确认排版效果
 ```
 
 ### 场景：修改标题样式
