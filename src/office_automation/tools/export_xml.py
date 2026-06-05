@@ -161,7 +161,7 @@ def render_paragraph(para) -> str:
             underline=bool(font.Underline),
             subscript=bool(font.Subscript),
             superscript=bool(font.Superscript),
-            color,
+            color=color,
         )
         # Wrap with hyperlink if this run falls within a link span
         for start, end, href in hl_spans:
