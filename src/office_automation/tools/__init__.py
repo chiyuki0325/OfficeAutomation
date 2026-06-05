@@ -5,7 +5,7 @@ from mcp.server.fastmcp import FastMCP
 from .list_workspace import register as register_list_workspace
 from .open_document import register as register_open_document
 from .close_document import register as register_close_document
-from .export_xml import register as register_read_page
+from .read_page import register as register_read_page
 from .run_script import register as register_run_script
 
 

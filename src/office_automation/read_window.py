@@ -1,6 +1,8 @@
-"""Tracks which paragraph indices have been read for a document.
+"""DEPRECATED: Tracks which paragraph indices have been read for a document.
 
-Uses a sorted array + binary search (via bisect) for efficient operations.
+.. deprecated::
+    ReadWindow is no longer used by read_page (now OpenXML-based).
+    Kept for backward compatibility with any external consumers.
 """
 
 import bisect
