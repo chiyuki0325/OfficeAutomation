@@ -106,69 +106,107 @@ def render_run_text(
     return escaped
 
 
+def _safe_bool(obj, attr: str) -> bool:
+    """Safely read a boolean COM property, default False."""
+    val = getattr(obj, attr, None)
+    if val is None:
+        return False
+    try:
+        return bool(val)
+    except Exception:
+        return False
+
+
+def _safe_int(obj, attr: str, default: int = 0) -> int:
+    """Safely read an integer COM property, default on failure."""
+    val = getattr(obj, attr, None)
+    if val is None:
+        return default
+    try:
+        return int(val)
+    except Exception:
+        return default
+
+
 def render_paragraph(para) -> str:
     """Render a paragraph's runs with inline formatting tags (<b>, <i>, <u>, <a>)."""
     rng = para.Range
-    runs = rng.Runs
+    text = (rng.Text or "").replace("\r", "").replace("\x07", "")
+    if not text:
+        return ""
+
+    runs = getattr(rng, "Runs", None)
+    if runs is None:
+        # Cannot access runs — return plain text
+        return html_mod.escape(text)
+
     run_count = runs.Count
 
     if run_count <= 1:
-        # Single run — just check formatting on the whole range
-        text = (rng.Text or "").replace("\r", "").replace("\x07", "")
-        if not text:
-            return ""
-        font = rng.Font
-        bold = bool(font.Bold)
-        italic = bool(font.Italic)
-        underline = bool(font.Underline)
-        subscript = bool(font.Subscript)
-        superscript = bool(font.Superscript)
-        color_val = int(font.Color)
+        # Single run — check formatting on the whole range
+        font = getattr(rng, "Font", None)
+        if font is None:
+            return html_mod.escape(text)
+        bold = _safe_bool(font, "Bold")
+        italic = _safe_bool(font, "Italic")
+        underline = _safe_bool(font, "Underline")
+        subscript = _safe_bool(font, "Subscript")
+        superscript = _safe_bool(font, "Superscript")
+        color_val = _safe_int(font, "Color", WD_COLOR_AUTOMATIC)
         color = color_to_hex(color_val) if color_val != WD_COLOR_AUTOMATIC else ""
-        # Check hyperlink on the paragraph range
-        hyperlinks = rng.Hyperlinks
         result = render_run_text(text, bold, italic, underline, subscript, superscript, color)
-        if hyperlinks.Count >= 1:
-            href = hyperlinks.Item(1).Address or ""
+        # Check hyperlink on the paragraph range
+        hyperlinks = getattr(rng, "Hyperlinks", None)
+        if hyperlinks and hyperlinks.Count >= 1:
+            href = getattr(hyperlinks.Item(1), "Address", "") or ""
             if href:
                 result = f'<a href="{html_mod.escape(href)}">{result}</a>'
         return result
 
     # Multi-run: collect hyperlink spans {start, end, href}
-    hyperlinks = rng.Hyperlinks
     hl_spans: list[tuple[int, int, str]] = []
-    for hi in range(1, hyperlinks.Count + 1):
-        hl = hyperlinks.Item(hi)
-        href = hl.Address or ""
-        if href:
-            hl_spans.append((hl.Range.Start, hl.Range.End, href))
-    hl_spans.sort(key=lambda s: s[0])
+    hyperlinks = getattr(rng, "Hyperlinks", None)
+    if hyperlinks:
+        for hi in range(1, hyperlinks.Count + 1):
+            hl = hyperlinks.Item(hi)
+            href = getattr(hl, "Address", "") or ""
+            if href:
+                hl_range = getattr(hl, "Range", None)
+                if hl_range:
+                    hl_spans.append((hl_range.Start, hl_range.End, href))
+        hl_spans.sort(key=lambda s: s[0])
 
     parts: list[str] = []
     for ri in range(1, run_count + 1):
-        run = runs.Item(ri)
-        run_rng = run.Range
-        text = (run_rng.Text or "").replace("\r", "").replace("\x07", "")
-        if not text:
-            continue
-        font = run_rng.Font
-        color_val = int(font.Color)
-        color = color_to_hex(color_val) if color_val != WD_COLOR_AUTOMATIC else ""
-        rendered = render_run_text(
-            text,
-            bold=bool(font.Bold),
-            italic=bool(font.Italic),
-            underline=bool(font.Underline),
-            subscript=bool(font.Subscript),
-            superscript=bool(font.Superscript),
-            color=color,
-        )
-        # Wrap with hyperlink if this run falls within a link span
-        for start, end, href in hl_spans:
-            if run_rng.Start >= start and run_rng.End <= end:
-                rendered = f'<a href="{html_mod.escape(href)}">{rendered}</a>'
-                break
-        parts.append(rendered)
+        try:
+            run = runs.Item(ri)
+            run_rng = run.Range
+            run_text = (run_rng.Text or "").replace("\r", "").replace("\x07", "")
+            if not run_text:
+                continue
+            font = getattr(run_rng, "Font", None)
+            if font is None:
+                parts.append(html_mod.escape(run_text))
+                continue
+            color_val = _safe_int(font, "Color", WD_COLOR_AUTOMATIC)
+            color = color_to_hex(color_val) if color_val != WD_COLOR_AUTOMATIC else ""
+            rendered = render_run_text(
+                run_text,
+                bold=_safe_bool(font, "Bold"),
+                italic=_safe_bool(font, "Italic"),
+                underline=_safe_bool(font, "Underline"),
+                subscript=_safe_bool(font, "Subscript"),
+                superscript=_safe_bool(font, "Superscript"),
+                color=color,
+            )
+            # Wrap with hyperlink if this run falls within a link span
+            for start, end, href in hl_spans:
+                if run_rng.Start >= start and run_rng.End <= end:
+                    rendered = f'<a href="{html_mod.escape(href)}">{rendered}</a>'
+                    break
+            parts.append(rendered)
+        except Exception:
+            continue  # Skip individual run, not the whole paragraph
 
     return "".join(parts)
 
@@ -309,33 +347,34 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             result: list[ParagraphInfo] = []
 
             for i in range(1, para_count + 1):
-                try:
-                    para = paragraphs.Item(i)
-                    rng = para.Range
-                    page = rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
+                para = paragraphs.Item(i)
+                rng = para.Range
+                page = rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
 
-                    if page < from_page:
-                        continue
-                    if page > to_page:
-                        break
+                if page < from_page:
+                    continue
+                if page > to_page:
+                    break
 
-                    try:
-                        text = render_paragraph(para)
-                    except Exception:
-                        # Fallback: plain text for paragraphs with special content (OLE, etc.)
-                        text = (para.Range.Text or "").replace("\r", "").replace("\x07", "")
-                    if not text.strip():
-                        continue
+                # Render with formatting; render_paragraph handles errors internally
+                text = render_paragraph(para)
+                if not text.strip():
+                    continue
 
-                    align_val = int(para.ParagraphFormat.Alignment)
+                # Safely read alignment
+                para_fmt = getattr(para, "ParagraphFormat", None)
+                align = ""
+                if para_fmt:
+                    align_val = _safe_int(para_fmt, "Alignment", WD_ALIGN_PARAGRAPH_LEFT)
                     align = _ALIGN_NAMES.get(align_val, "")
 
-                    result.append(ParagraphInfo(
-                        index=i, page=page, text=text, outline_level=para.OutlineLevel,
-                        align=align,
-                    ))
-                except Exception:
-                    continue  # Skip paragraphs with inaccessible properties
+                # Safely read outline level
+                outline_level = _safe_int(para, "OutlineLevel", 10)  # 10 = body text
+
+                result.append(ParagraphInfo(
+                    index=i, page=page, text=text, outline_level=outline_level,
+                    align=align,
+                ))
 
             # Inline shapes
             inline_shapes = doc.InlineShapes
@@ -343,22 +382,24 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             shapes: list[InlineShapeInfo] = []
 
             for i in range(1, shape_count + 1):
-                try:
-                    shape = inline_shapes.Item(i)
-                    page = shape.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
-
-                    if page < from_page:
-                        continue
-                    if page > to_page:
-                        break
-
-                    shapes.append(InlineShapeInfo(
-                        index=i, page=page, type=shape.Type,
-                        width=shape.Width, height=shape.Height,
-                        alt_text=shape.AlternativeText or "",
-                    ))
-                except Exception:
+                shape = inline_shapes.Item(i)
+                shape_rng = getattr(shape, "Range", None)
+                if shape_rng is None:
                     continue
+                page = shape_rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
+
+                if page < from_page:
+                    continue
+                if page > to_page:
+                    break
+
+                shapes.append(InlineShapeInfo(
+                    index=i, page=page,
+                    type=_safe_int(shape, "Type"),
+                    width=float(getattr(shape, "Width", 0)),
+                    height=float(getattr(shape, "Height", 0)),
+                    alt_text=getattr(shape, "AlternativeText", "") or "",
+                ))
 
             # Tables
             tables = doc.Tables
@@ -366,18 +407,18 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             table_result: list[TableInfo] = []
 
             for i in range(1, table_count + 1):
-                try:
-                    table = tables.Item(i)
-                    page = table.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
-
-                    if page < from_page:
-                        continue
-                    if page > to_page:
-                        break
-
-                    table_result.append(render_table(table, i))
-                except Exception:
+                table = tables.Item(i)
+                table_rng = getattr(table, "Range", None)
+                if table_rng is None:
                     continue
+                page = table_rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
+
+                if page < from_page:
+                    continue
+                if page > to_page:
+                    break
+
+                table_result.append(render_table(table, i))
 
             if not result and not shapes and not table_result:
                 return f"No content found on pages {from_page}-{to_page}"
