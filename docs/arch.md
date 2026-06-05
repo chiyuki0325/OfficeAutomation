@@ -61,6 +61,7 @@ office-automation [options] <workspace>
 <workspace>            工作区目录（必填）
 -H, --host <host>      监听地址（默认 127.0.0.1）
 -p, --port <port>      监听端口（默认 3000）
+--late-binding         使用晚绑定（IDispatch），默认早绑定（gencache.EnsureDispatch）
 ```
 
 ## 文档管理器

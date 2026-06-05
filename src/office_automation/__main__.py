@@ -11,6 +11,7 @@ from mcp.server.fastmcp import FastMCP
 
 from .tools import register_all_tools
 from .resources import register_all_resources
+from .documents import set_binding_mode
 
 
 def parse_args() -> argparse.Namespace:
@@ -33,6 +34,14 @@ def parse_args() -> argparse.Namespace:
         default=3000,
         help="Listen port (default: 3000)",
     )
+    parser.add_argument(
+        "--late-binding",
+        action="store_true",
+        default=False,
+        help="Use late binding (IDispatch) instead of early binding "
+             "(gencache.EnsureDispatch). Late binding avoids makepy overhead "
+             "but is slower and lacks compile-time type information.",
+    )
     return parser.parse_args()
 
 
@@ -46,8 +55,12 @@ def main() -> None:
         print(f"Error: {workspace} is not a directory", file=sys.stderr)
         sys.exit(1)
 
+    # Set COM binding mode before tools register
+    set_binding_mode(early=not args.late_binding)
+
     print(f"Workspace: {workspace}", file=sys.stderr)
     print(f"Listen:    {args.host}:{args.port}", file=sys.stderr)
+    print(f"Binding:   {'late (IDispatch)' if args.late_binding else 'early (gencache)'}", file=sys.stderr)
 
     mcp = FastMCP("office-automation", host=args.host, port=args.port)
     register_all_tools(mcp, workspace)

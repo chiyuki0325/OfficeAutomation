@@ -8,7 +8,7 @@ from mcp.server.fastmcp import FastMCP
 from mcp.types import CallToolResult, TextContent
 
 from ..doc_id import generate_doc_id
-from ..documents import document_manager
+from ..documents import document_manager, is_early_binding
 
 
 def _text(text: str, *, error: bool = False) -> CallToolResult:
@@ -16,6 +16,13 @@ def _text(text: str, *, error: bool = False) -> CallToolResult:
         content=[TextContent(type="text", text=text)],
         isError=error,
     )
+
+
+def _create_word_app() -> object:
+    """Create a Word.Application COM object respecting the current binding mode."""
+    if is_early_binding():
+        return win32com.client.gencache.EnsureDispatch("Word.Application")
+    return win32com.client.Dispatch("Word.Application")
 
 
 def register(mcp: FastMCP, workspace: str) -> None:
@@ -44,7 +51,7 @@ def register(mcp: FastMCP, workspace: str) -> None:
             return _text(f'Document "{name}" (id: {doc_id}) is already open')
 
         try:
-            word = win32com.client.Dispatch("Word.Application")
+            word = _create_word_app()
             word.Visible = True
             doc = word.Documents.Open(str(abs_path))
             document_manager.add(doc_id, name, doc)

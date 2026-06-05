@@ -80,3 +80,25 @@ class DocumentManager:
 
 # Singleton
 document_manager = DocumentManager()
+
+# ---------------------------------------------------------------------------
+# COM binding mode
+# ---------------------------------------------------------------------------
+
+_early_binding = True  # default: use gencache.EnsureDispatch
+
+
+def set_binding_mode(*, early: bool) -> None:
+    """Set the COM binding mode.
+
+    ``early=True`` (default) uses ``gencache.EnsureDispatch`` for early binding
+    with cached type libraries.  ``early=False`` uses ``Dispatch`` for late
+    binding via ``IDispatch`` only — slower, but avoids ``makepy`` side effects.
+    """
+    global _early_binding
+    _early_binding = early
+
+
+def is_early_binding() -> bool:
+    """Return ``True`` if COM objects should use early binding."""
+    return _early_binding
