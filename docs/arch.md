@@ -15,12 +15,22 @@ OfficeAutomation/
 │       ├── doc_id.py              # 文档 ID 生成（pypinyin）
 │       ├── documents.py           # 文档管理器（维护已打开文档引用 + ReadWindow）
 │       ├── read_window.py         # 段落读取窗口（sorted list + bisect）
+│       ├── xml/                    # OpenXML 解析与渲染（纯 Python，平台无关）
+│       │   ├── __init__.py         # 公开符号重导出
+│       │   ├── constants.py        # 命名空间常量与标签集合
+│       │   ├── types.py            # 数据结构：RunInfo, ParagraphInfo, TableInfo 等
+│       │   ├── flat_opc.py         # Flat OPC 解析与关系解析
+│       │   ├── styles.py           # 样式注册表与标题级别解析
+│       │   ├── runs.py             # 运行级解析：属性提取、图片提取、文本渲染
+│       │   ├── paragraph.py        # 段落解析
+│       │   ├── table.py            # 表格解析
+│       │   └── render.py           # 输出渲染（含图片 src 属性生成）
 │       ├── tools/
 │       │   ├── __init__.py        # 工具注册入口
 │       │   ├── list_workspace.py  # ListWorkspace 工具
 │       │   ├── open_document.py   # OpenDocument 工具
 │       │   ├── close_document.py  # CloseDocument 工具
-│       │   ├── export_xml.py      # ReadPage 工具
+│       │   ├── read_page.py       # ReadPage + ExportOpenXML 工具
 │       │   └── run_script.py      # RunScript 工具
 │       └── resources/
 │           ├── __init__.py        # 资源注册入口
@@ -90,7 +100,8 @@ ReadPage 读取后自动更新窗口。
 | `list_workspace` | `list_workspace.py` | 递归列出工作区中的所有文件 |
 | `open_document` | `open_document.py` | 打开 Word 文档并存入文档管理器 |
 | `close_document` | `close_document.py` | 关闭 Word 文档并释放 COM 引用 |
-| `read_page` | `export_xml.py` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格） |
+| `read_page` | `read_page.py` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格）；COM 互操作 + 调用 xml/ 包 |
+| `export_open_xml` | `read_page.py` | 导出页面范围的原始 WordOpenXML（Flat OPC 格式），用于格式调试 |
 | `run_script` | `run_script.py` | 执行自定义 Python，暴露 `doc`（COM 对象）和 `bench`（per-document 存储） |
 
 ### RunScript
@@ -121,9 +132,11 @@ result = bench
 ## 依赖
 
 - `mcp[cli]` — MCP 协议 SDK（FastMCP）
-- `pywin32` — Windows COM 自动化
+- `pywin32` — Windows COM 自动化（仅 `tools/` 中 COM 相关模块需要）
 - `pypinyin` — 中文转拼音
 - `pdf2image` — PDF 转图片（依赖 poppler CLI）
+
+`xml/` 包为纯 Python（仅 stdlib），无需 Windows 环境即可独立测试。
 
 ## 模块系统
 
