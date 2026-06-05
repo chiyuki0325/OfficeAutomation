@@ -48,15 +48,21 @@ list_workspace → open_document → read_page（粗读）→ screenshot（精�
 
 ```xml
 <document>
-  <page number="1">
-    <inlineshape index="1" type="picture" width="400" height="300"/>
-    <heading index="1" level="1">标题一</heading>
-      <para index="2">正文段落内容……</para>
-      <heading index="3" level="2">子标题</heading>
-        <para index="4">更多正文……</para>
-    <table index="1" rows="3" cols="2">
-      <tr><td>单元格</td><td>内容</td></tr>
-    </table>
+  <style>
+    c1 { r-fonts-ascii: "Times New Roman"; sz: "24"; sz-cs: "24" }
+  </style>
+  <page number="1" align="center">
+    <heading index="1" level="1" class="c1" align="left">标题一</heading>
+      <para index="2">正文段落内容。参见 <a href="https://example.com">链接文字</a></para>
+      <para index="3"><img src="inline-shape://doc/rId7" width="4356735" height="4011930"/></para>
+      <br index="4"/>
+      <table index="1" rows="2" cols="3">
+        <tr>
+          <td>
+            <para index="5">单元格内容</para>
+          </td>
+        </tr>
+      </table>
   </page>
 </document>
 ```
@@ -65,17 +71,21 @@ list_workspace → open_document → read_page（粗读）→ screenshot（精�
 
 | 字段 | 含义 |
 |------|------|
-| `index` | 段落/形状/表格在文档中的序号（从 1 开始） |
-| `level` | 标题级别（1-9） |
-| `type` | 形状类型：picture、ole-embedded、horizontal-line 等 |
+| `index` | 段落/表格在文档中的序号（从 1 开始） |
+| `level` | 标题级别（1-9，`<heading>` 专用） |
+| `align` | 对齐方式：left / center / right / both（两端）；页面和段落均可出现 |
+| `class` | 指向 `<style>` 块中的 CSS 类名，描述字体、字号、颜色等 rPr 格式 |
+| `src` | 图片资源 URI：`inline-shape://{document}/{rid}` |
+| `width` / `height` | 图片尺寸（EMU 单位） |
+| `rows` / `cols` | 表格行列数 |
 
-**提示**：先用 read_page 快速扫描全文，定位需要详细查看或修改的段落编号。
+**CSS 格式提示**：`<style>` 块中的类名（如 `c1`）由 rPr 属性提取而来。属性名用 kebab-case（如 `r-fonts-ascii`）。语义格式（加粗/斜体/下划线/上下标）以 HTML 标签呈现（`<b>`、`<i>`、`<u>`、`<sup>`、`<sub>`）。
 
-### ⚠️ read_page 不带格式信息
+### ⚠️ read_page 不返回精确格式参数
 
-read_page 只返回文本内容和结构层级（标题/正文/表格），**不返回任何字符格式信息**——看不到加粗、斜体、字号、字体、颜色、段落样式名等。输出中同样以"正文段落"呈现的 `<para>`，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式。
+read_page 提供结构和粗粒度格式信息（语义标签 + CSS 类），但 **CSS 类只涵盖 rPr 中的视觉属性**（字体族、字号、颜色等），不包含段落样式名（如"标题 1""正文"）。输出中同样以 `<para>` 呈现的段落，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式——它们的 `<style>` 类名不同，但你看不到原始的 Word 样式名称。
 
-**需要了解格式时，必须用 run_script 读取：**
+**需要了解精确格式时，必须用 run_script 读取：**
 
 ```python
 # 读取指定段落的格式
@@ -372,11 +382,11 @@ doc.Selection.SetRange(bench["savedStart"], bench["savedEnd"])
 
 ## 8. 中西文间的自动空白（盘古空格）
 
-Word 会在中文与英文/数字之间自动插入约 1/4 字宽的空白，排版上称为"盘古空格"。这是 Word 的内置行为，无法关闭。
+Word 会在中文与英文/数字之间自动插入约 1/4 字宽的空白，排版上称为"盘古空格"。这是 Word 的内置行为，通过「段落」中的「自动调整中文与西文的间距」选项控制。**该选项默认开启。**
 
 ### 规则
 
-- **不要手动在中西文之间加空格。** Word 会自动处理，手动加空格会导致出现两个空白。
+- **不要手动在中西文之间加空格。** 该选项默认开启，大部分人不会更改，一般来说 Word 会自动处理，手动加空格会导致出现两个空白。
 - `TypeText("共10个")` → Word 显示 `共 10 个`（自动加空格）
 - `TypeText("共 10 个")` → Word 显示 `共  10  个`（双倍空白，错误）
 
@@ -389,10 +399,6 @@ sel.TypeText("共 10 个项目，耗时 3 小时")
 # ✅ 正确：让 Word 自动处理
 sel.TypeText("共10个项目，耗时3小时")
 ```
-
-### read_page 输出
-
-read_page 通过 COM API 读取 `Range.Text`，返回的是文档原始文本，**不含盘古空格**。盘古空格仅在 Word 渲染时出现。
 
 ---
 
