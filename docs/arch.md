@@ -27,15 +27,18 @@ OfficeAutomation/
 │       │   └── render.py           # 输出渲染（含图片 src 属性生成）
 │       ├── tools/
 │       │   ├── __init__.py        # 工具注册入口
+│       │   ├── _security.py       # 路径穿越防护（内部辅助）
 │       │   ├── list_workspace.py  # ListWorkspace 工具
 │       │   ├── open_document.py   # OpenDocument 工具
 │       │   ├── close_document.py  # CloseDocument 工具
 │       │   ├── read_page.py       # ReadPage + ExportOpenXML 工具
-│       │   └── run_script.py      # RunScript 工具
+│       │   ├── run_script.py      # RunScript 工具
+│       │   └── upload_file.py     # UploadFile 工具
 │       └── resources/
 │           ├── __init__.py        # 资源注册入口
 │           ├── page_screenshot.py # 页面截图资源
-│           └── prompts.py         # Prompts 资源
+│           ├── prompts.py         # Prompts 资源
+│           └── workspace_file.py  # 工作区文件资源
 ├── prompts/                       # Prompt 文件目录
 ├── scripts/
 │   └── blob-viewer.html           # Base64 图片查看器
@@ -104,6 +107,12 @@ ReadPage 读取后自动更新窗口。
 | `read_page` | `read_page.py` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格）；COM 互操作 + 调用 xml/ 包 |
 | `export_open_xml` | `read_page.py` | 导出页面范围的原始 WordOpenXML（Flat OPC 格式），用于格式调试 |
 | `run_script` | `run_script.py` | 执行自定义 Python，暴露 `doc`（COM 对象）和 `bench`（per-document 存储） |
+| `upload_file` | `upload_file.py` | 上传文件到工作区（base64） |
+| `workspace-file` | `workspace_file.py` | 以资源方式下载工作区文件，二进制内容不入 LLM 上下文 |
+
+### 路径安全
+
+`open_document`、`upload_file` 和 `workspace-file` 资源共用 `_security.safe_workspace_path()` 做路径解析，拒绝逃逸工作区目录的相对路径。
 
 ### RunScript
 
@@ -127,6 +136,7 @@ result = bench
 |------|-----|------|------|
 | 资源模板 | `screenshot://{document}/{pages}` | `page_screenshot.py` | 按页面范围截图，返回 base64 PNG |
 | 静态资源 | `prompt://{name}.md` | `prompts.py` | 每个 `.md` 文件注册为独立资源 |
+| 资源模板 | `workspace-file://{path}` | `workspace_file.py` | 读取工作区文件，返回原始字节 |
 
 流程：Word 导出 PDF → pdf2image 转 PNG → 返回 base64 blob。
 

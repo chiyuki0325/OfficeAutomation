@@ -9,6 +9,7 @@ from mcp.types import CallToolResult, TextContent
 
 from ..doc_id import generate_doc_id
 from ..documents import document_manager, is_early_binding
+from ._security import safe_workspace_path
 
 
 def _text(text: str, *, error: bool = False) -> CallToolResult:
@@ -35,7 +36,10 @@ def register(mcp: FastMCP, workspace: str) -> None:
 
         Returns JSON with id, name, path on success, or an error message.
         """
-        abs_path = Path(workspace) / path
+        try:
+            abs_path = safe_workspace_path(workspace, path)
+        except ValueError as err:
+            return _text(f"Error: {err}", error=True)
 
         # Validate file exists
         if not abs_path.exists():
