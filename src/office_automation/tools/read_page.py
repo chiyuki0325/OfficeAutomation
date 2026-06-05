@@ -266,7 +266,7 @@ def resolve_hyperlinks(parts: dict[str, ET.Element]) -> dict[str, str]:
     if rels_el is None:
         return {}
     result: dict[str, str] = {}
-    for rel in rels_el.findall("Relationship", NS["rel"]):
+    for rel in rels_el.findall(f"{{{NS['rel']}}}Relationship"):
         rid = rel.get("Id", "")
         target = rel.get("Target", "")
         rel_type = rel.get("Type", "")
@@ -366,7 +366,7 @@ def _resolve_media_parts(parts: FlatOpc) -> dict[str, str]:
     if rels_el is None:
         return {}
     result: dict[str, str] = {}
-    for rel in rels_el.findall("Relationship", NS["rel"]):
+    for rel in rels_el.findall(f"{{{NS['rel']}}}Relationship"):
         rid = rel.get("Id", "")
         target = rel.get("Target", "")
         rel_type = rel.get("Type", "")
