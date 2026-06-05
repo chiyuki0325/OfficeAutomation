@@ -19,6 +19,7 @@ OfficeAutomation/
 │       │   ├── __init__.py        # 工具注册入口
 │       │   ├── list_workspace.py  # ListWorkspace 工具
 │       │   ├── open_document.py   # OpenDocument 工具
+│       │   ├── close_document.py  # CloseDocument 工具
 │       │   ├── export_xml.py      # ReadPage 工具
 │       │   └── run_script.py      # RunScript 工具
 │       └── resources/
@@ -88,6 +89,7 @@ ReadPage 读取后自动更新窗口。
 |------|------|------|
 | `list_workspace` | `list_workspace.py` | 递归列出工作区中的所有文件 |
 | `open_document` | `open_document.py` | 打开 Word 文档并存入文档管理器 |
+| `close_document` | `close_document.py` | 关闭 Word 文档并释放 COM 引用 |
 | `read_page` | `export_xml.py` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格） |
 | `run_script` | `run_script.py` | 执行自定义 Python，暴露 `doc`（COM 对象）和 `bench`（per-document 存储） |
 

@@ -11,6 +11,10 @@ from typing import Any
 
 from .read_window import ReadWindow
 
+# Word COM constants for SaveChanges
+WD_SAVE_CHANGES = -1
+WD_DO_NOT_SAVE_CHANGES = 0
+
 
 @dataclass
 class DocumentEntry:
@@ -54,6 +58,24 @@ class DocumentManager:
             del self._docs[doc_id]
             return True
         return False
+
+    def close(self, doc_id: str, save: bool) -> None:
+        """Close the document via COM and remove it from the manager.
+
+        Args:
+            doc_id: Document ID to close.
+            save: Whether to save changes before closing.
+
+        Raises:
+            KeyError: If the document is not open.
+        """
+        entry = self._docs.get(doc_id)
+        if not entry:
+            raise KeyError(f'Document "{doc_id}" is not open')
+
+        save_changes = WD_SAVE_CHANGES if save else WD_DO_NOT_SAVE_CHANGES
+        entry.doc.Close(save_changes)
+        del self._docs[doc_id]
 
 
 # Singleton
