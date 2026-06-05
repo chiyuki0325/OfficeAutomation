@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import base64
+import io
 import tempfile
 import time
 from pathlib import Path
@@ -16,9 +16,9 @@ WD_FORMAT_PDF = 17
 
 
 def register(mcp: FastMCP, _workspace: str) -> None:
-    @mcp.resource("screenshot://{document}/{pages}")
-    def page_screenshot(document: str, pages: str) -> str:
-        """Get page screenshots as base64 PNG images.
+    @mcp.resource("screenshot://{document}/{pages}", mime_type="image/png")
+    def page_screenshot(document: str, pages: str) -> bytes:
+        """Get page screenshots as PNG image.
 
         Args:
             document: Document ID (from OpenDocument).
@@ -53,6 +53,7 @@ def register(mcp: FastMCP, _workspace: str) -> None:
 
             # Convert PDF pages to PNG using pdf2image
             from pdf2image import convert_from_path
+            from PIL import Image
 
             images = convert_from_path(
                 str(pdf_path),
@@ -62,18 +63,25 @@ def register(mcp: FastMCP, _workspace: str) -> None:
                 fmt="png",
             )
 
-            # Encode as base64
-            contents: list[str] = []
-            for img in images:
-                import io
-                buf = io.BytesIO()
-                img.save(buf, format="PNG")
-                contents.append(base64.b64encode(buf.getvalue()).decode("ascii"))
-
-            if not contents:
+            if not images:
                 raise ValueError(f"No pages generated for range {pages}")
 
-            return ",".join(contents)
+            # Single page: return directly; multiple pages: stack vertically
+            if len(images) == 1:
+                composite = images[0]
+            else:
+                widths = [img.width for img in images]
+                max_width = max(widths)
+                total_height = sum(img.height for img in images)
+                composite = Image.new("RGB", (max_width, total_height), (255, 255, 255))
+                y_offset = 0
+                for img in images:
+                    composite.paste(img, (0, y_offset))
+                    y_offset += img.height
+
+            buf = io.BytesIO()
+            composite.save(buf, format="PNG")
+            return buf.getvalue()
 
         finally:
             # Cleanup temp files
