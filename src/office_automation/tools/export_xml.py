@@ -309,30 +309,33 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             result: list[ParagraphInfo] = []
 
             for i in range(1, para_count + 1):
-                para = paragraphs.Item(i)
-                rng = para.Range
-                page = rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
-
-                if page < from_page:
-                    continue
-                if page > to_page:
-                    break
-
                 try:
-                    text = render_paragraph(para)
+                    para = paragraphs.Item(i)
+                    rng = para.Range
+                    page = rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
+
+                    if page < from_page:
+                        continue
+                    if page > to_page:
+                        break
+
+                    try:
+                        text = render_paragraph(para)
+                    except Exception:
+                        # Fallback: plain text for paragraphs with special content (OLE, etc.)
+                        text = (para.Range.Text or "").replace("\r", "").replace("\x07", "")
+                    if not text.strip():
+                        continue
+
+                    align_val = int(para.ParagraphFormat.Alignment)
+                    align = _ALIGN_NAMES.get(align_val, "")
+
+                    result.append(ParagraphInfo(
+                        index=i, page=page, text=text, outline_level=para.OutlineLevel,
+                        align=align,
+                    ))
                 except Exception:
-                    # Fallback: plain text for paragraphs with special content (OLE, etc.)
-                    text = (para.Range.Text or "").replace("\r", "").replace("\x07", "")
-                if not text.strip():
-                    continue
-
-                align_val = int(para.ParagraphFormat.Alignment)
-                align = _ALIGN_NAMES.get(align_val, "")
-
-                result.append(ParagraphInfo(
-                    index=i, page=page, text=text, outline_level=para.OutlineLevel,
-                    align=align,
-                ))
+                    continue  # Skip paragraphs with inaccessible properties
 
             # Inline shapes
             inline_shapes = doc.InlineShapes
@@ -340,19 +343,22 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             shapes: list[InlineShapeInfo] = []
 
             for i in range(1, shape_count + 1):
-                shape = inline_shapes.Item(i)
-                page = shape.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
+                try:
+                    shape = inline_shapes.Item(i)
+                    page = shape.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
 
-                if page < from_page:
+                    if page < from_page:
+                        continue
+                    if page > to_page:
+                        break
+
+                    shapes.append(InlineShapeInfo(
+                        index=i, page=page, type=shape.Type,
+                        width=shape.Width, height=shape.Height,
+                        alt_text=shape.AlternativeText or "",
+                    ))
+                except Exception:
                     continue
-                if page > to_page:
-                    break
-
-                shapes.append(InlineShapeInfo(
-                    index=i, page=page, type=shape.Type,
-                    width=shape.Width, height=shape.Height,
-                    alt_text=shape.AlternativeText or "",
-                ))
 
             # Tables
             tables = doc.Tables
@@ -360,15 +366,18 @@ def register(mcp: FastMCP, _workspace: str) -> None:
             table_result: list[TableInfo] = []
 
             for i in range(1, table_count + 1):
-                table = tables.Item(i)
-                page = table.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
+                try:
+                    table = tables.Item(i)
+                    page = table.Range.Information(WD_ACTIVE_END_PAGE_NUMBER)
 
-                if page < from_page:
+                    if page < from_page:
+                        continue
+                    if page > to_page:
+                        break
+
+                    table_result.append(render_table(table, i))
+                except Exception:
                     continue
-                if page > to_page:
-                    break
-
-                table_result.append(render_table(table, i))
 
             if not result and not shapes and not table_result:
                 return f"No content found on pages {from_page}-{to_page}"
