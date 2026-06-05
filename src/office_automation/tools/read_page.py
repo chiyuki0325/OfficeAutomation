@@ -952,3 +952,52 @@ def register(mcp: FastMCP, _workspace: str) -> None:
         except Exception as err:
             import traceback
             return f"Error reading pages: {err}\n{traceback.format_exc()}"
+
+    @mcp.tool()
+    def export_open_xml(document: str, from_page: int, to_page: int) -> str:
+        """Export pages as raw OpenXML (Flat OPC) for format inspection.
+
+        Args:
+            document: Document ID (from OpenDocument).
+            from_page: Start page number (inclusive), starting from 1.
+            to_page: End page number (inclusive), starting from 1.
+
+        Returns the WordOpenXML string of the specified page range.
+        """
+        doc = document_manager.get(document)
+        if not doc:
+            return f'Error: document "{document}" not found. Use OpenDocument first.'
+
+        if from_page > to_page:
+            return "Error: from_page must be <= to_page"
+
+        try:
+            # Find character boundaries for the target page range
+            paragraphs = doc.Paragraphs
+            para_count = paragraphs.Count
+            range_start = -1
+            range_end = -1
+
+            for i in range(1, para_count + 1):
+                rng = paragraphs.Item(i).Range
+                page = rng.Information(WD_ACTIVE_END_PAGE_NUMBER)
+
+                if page < from_page:
+                    continue
+                if page > to_page:
+                    break
+
+                if range_start == -1:
+                    range_start = rng.Start
+                range_end = rng.End
+
+            if range_start == -1:
+                return f"No content found on pages {from_page}-{to_page}"
+
+            # Create a range covering the page span and export its OpenXML
+            page_range = doc.Range(range_start, range_end)
+            return page_range.WordOpenXML
+
+        except Exception as err:
+            import traceback
+            return f"Error exporting OpenXML: {err}\n{traceback.format_exc()}"
