@@ -318,7 +318,11 @@ def register(mcp: FastMCP, _workspace: str) -> None:
                 if page > to_page:
                     break
 
-                text = render_paragraph(para)
+                try:
+                    text = render_paragraph(para)
+                except Exception:
+                    # Fallback: plain text for paragraphs with special content (OLE, etc.)
+                    text = (para.Range.Text or "").replace("\r", "").replace("\x07", "")
                 if not text.strip():
                     continue
 
