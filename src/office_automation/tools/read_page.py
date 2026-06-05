@@ -71,12 +71,18 @@ class ParagraphInfo:
 
 
 @dataclass
+class CellInfo:
+    """A table cell containing parsed paragraphs."""
+    paragraphs: list[ParagraphInfo] = field(default_factory=list)
+
+
+@dataclass
 class TableInfo:
     index: int
     page: int
     rows: int
     cols: int
-    cells: list[list[str]]  # cells[row][col]
+    cells: list[list[CellInfo]]  # cells[row][col]
 
 
 @dataclass
@@ -604,33 +610,43 @@ def parse_table(
     tbl_el: ET.Element,
     table_index: int,
     page: int,
-) -> TableInfo:
-    """Parse a w:tbl element into TableInfo."""
+    heading_levels: dict[str, int],
+    hyperlinks: dict[str, str],
+    style_registry: StyleRegistry,
+    start_para_index: int,
+) -> tuple[TableInfo, int]:
+    """Parse a w:tbl element into TableInfo.
+
+    Each cell's w:p elements are parsed via parse_paragraph(), sharing the
+    document-level style_registry.  Returns (table, next_para_index).
+    """
     rows_el = tbl_el.findall("w:tr", NS)
-    cells: list[list[str]] = []
+    cells: list[list[CellInfo]] = []
+    para_idx = start_para_index
+
     for tr in rows_el:
-        row_cells: list[str] = []
+        row_cells: list[CellInfo] = []
         for tc in tr.findall("w:tc", NS):
-            # Collect all text in the cell
-            cell_text_parts: list[str] = []
-            for p in tc.findall(".//w:p", NS):
-                for r in p.findall(".//w:r", NS):
-                    for t in r.findall("w:t", NS):
-                        if t.text:
-                            cell_text_parts.append(t.text)
-                cell_text_parts.append(" ")  # separate paragraphs
-            cell_text = "".join(cell_text_parts).strip()
-            row_cells.append(cell_text)
+            cell_paras: list[ParagraphInfo] = []
+            for p in tc.findall("w:p", NS):
+                para = parse_paragraph(
+                    p, para_idx, page, heading_levels, hyperlinks, style_registry,
+                )
+                if para is not None:
+                    cell_paras.append(para)
+                para_idx += 1
+            row_cells.append(CellInfo(paragraphs=cell_paras))
         cells.append(row_cells)
 
     max_cols = max((len(r) for r in cells), default=0)
-    return TableInfo(
+    table = TableInfo(
         index=table_index,
         page=page,
         rows=len(cells),
         cols=max_cols,
         cells=cells,
     )
+    return table, para_idx
 
 
 # ---------------------------------------------------------------------------
@@ -797,7 +813,23 @@ def build_output(
             for row in table.cells:
                 lines.append(f"{indent}  <tr>")
                 for cell in row:
-                    lines.append(f"{indent}    <td>{html_mod.escape(cell)}</td>")
+                    lines.append(f"{indent}    <td>")
+                    for para in cell.paragraphs:
+                        text = render_paragraph_html(para).strip()
+                        class_attr = f' class="{para.style_class}"' if para.style_class else ""
+                        if not text:
+                            lines.append(f'{indent}      <br index="{para.index}"/>')
+                        elif 0 <= para.outline_level <= 8:
+                            display_level = para.outline_level + 1
+                            lines.append(
+                                f'{indent}      <heading index="{para.index}" '
+                                f'level="{display_level}"{class_attr}>{text}'
+                            )
+                        else:
+                            lines.append(
+                                f'{indent}      <para index="{para.index}"{class_attr}>{text}</para>'
+                            )
+                    lines.append(f"{indent}    </td>")
                 lines.append(f"{indent}  </tr>")
             lines.append(f"{indent}</table>")
 
@@ -906,7 +938,11 @@ def register(mcp: FastMCP, _workspace: str) -> None:
 
                     elif tag == "tbl":
                         tbl_idx += 1
-                        tables.append(parse_table(child, tbl_idx, page_num))
+                        table, para_idx = parse_table(
+                            child, tbl_idx, page_num, heading_levels, hyperlinks,
+                            style_registry, para_idx + 1,
+                        )
+                        tables.append(table)
 
                 all_pages.append((page_num, paragraphs, tables))
 
