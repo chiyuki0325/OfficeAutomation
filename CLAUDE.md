@@ -20,7 +20,7 @@
 
 ```bash
 uv sync                        # 安装依赖
-uv run office-automation .     # 运行服务器（当前目录作为工作区）
+uv run office-automation .     # 运行服务器（当前目录作为工作区，默认监听 /mcp，并保留 /sse）
 uv run mcp dev src/office_automation/__main__.py  # MCP Inspector 调试
 ```
 
@@ -48,7 +48,10 @@ feat: add DataFrame type with AES-CCM encrypt/decrypt
 Co-Authored-By: DeepSeek V4 Pro
 ```
 
-**注意**: 由于你是编码智能体，每个 commit message 末尾必须包含 `Co-Authored-By` trailer。模型名称需要参考 `You are powered by the model (实际的模型名称)`，不应该无脑认为自己是 `Claude Opus 4.8`。
+**注意**: 
+对于 Claude Code，每个 commit message 末尾必须包含 `Co-Authored-By` trailer。模型名称需要参考运行环境提示中的 `You are powered by the model <实际的模型名称>`，不应该无脑认为自己是 `Claude Opus 4.8`。
+
+对于 Codex，每个 commit message 末尾也必须包含 `Co-Authored-By` trailer，使用当前 Codex 模型身份。例如：Co-Authored-By: GPT-5.5 <codex@openai.com>
 
 ## 架构文档
 
