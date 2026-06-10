@@ -2,7 +2,7 @@
 
 ## Overview
 
-OfficeAutomation 是一个 MCP 服务器，通过 SSE 传输让 AI 像人类一样操作 Office 撰写文档。
+OfficeAutomation 是一个 MCP 服务器，通过 Streamable HTTP 和 SSE 传输让 AI 像人类一样操作 Office 撰写文档。
 
 ## 项目结构
 
@@ -11,7 +11,7 @@ OfficeAutomation/
 ├── src/
 │   └── office_automation/
 │       ├── __init__.py
-│       ├── __main__.py            # 服务器入口，argparse + FastMCP SSE
+│       ├── __main__.py            # 服务器入口，argparse + FastMCP Streamable HTTP/SSE
 │       ├── doc_id.py              # 文档 ID 生成（pypinyin）
 │       ├── documents.py           # 文档管理器（维护已打开文档引用 + ReadWindow）
 │       ├── read_window.py         # 段落读取窗口（sorted list + bisect）
@@ -51,10 +51,13 @@ OfficeAutomation/
 
 ## 传输方式
 
-使用 SSE (Server-Sent Events) 传输，基于 FastMCP 内置 SSE 支持：
+默认同时启用 Streamable HTTP 和 SSE 传输，基于 FastMCP 内置支持：
 
-- `GET /sse` — 客户端建立 SSE 连接
-- `POST /messages` — 客户端发送 JSON-RPC 消息
+- `/mcp` — MCP Streamable HTTP 端点
+- `GET /sse` — 旧 SSE 客户端建立连接
+- `POST /messages/` — 旧 SSE 客户端发送 JSON-RPC 消息
+
+如需单独调试某个传输，可通过 `--transport streamable-http` 或 `--transport sse` 启动。
 
 ## 命令行参数
 
@@ -64,6 +67,7 @@ office-automation [options] <workspace>
 <workspace>            工作区目录（必填）
 -H, --host <host>      监听地址（默认 127.0.0.1）
 -p, --port <port>      监听端口（默认 3000）
+--transport <transport>  MCP 传输协议（默认 all，可选 streamable-http 或 sse）
 --late-binding         使用晚绑定（IDispatch），默认早绑定（gencache.EnsureDispatch）
 ```
 

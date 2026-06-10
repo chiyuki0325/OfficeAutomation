@@ -14,6 +14,27 @@ from .resources import register_all_resources
 from .documents import set_binding_mode
 
 
+def run_all_http(mcp: FastMCP) -> None:
+    """Run Streamable HTTP and legacy SSE endpoints in one ASGI app."""
+    import anyio
+    import uvicorn
+
+    async def run_async() -> None:
+        app = mcp.streamable_http_app()
+        app.routes.extend(mcp.sse_app().routes)
+
+        config = uvicorn.Config(
+            app,
+            host=mcp.settings.host,
+            port=mcp.settings.port,
+            log_level=mcp.settings.log_level.lower(),
+        )
+        server = uvicorn.Server(config)
+        await server.serve()
+
+    anyio.run(run_async)
+
+
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         prog="office-automation",
@@ -33,6 +54,12 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=3000,
         help="Listen port (default: 3000)",
+    )
+    parser.add_argument(
+        "--transport",
+        choices=("all", "streamable-http", "sse"),
+        default="all",
+        help="MCP transport (default: all; exposes /mcp and /sse)",
     )
     parser.add_argument(
         "--late-binding",
@@ -60,13 +87,26 @@ def main() -> None:
 
     print(f"Workspace: {workspace}", file=sys.stderr)
     print(f"Listen:    {args.host}:{args.port}", file=sys.stderr)
+    print(f"Transport: {args.transport}", file=sys.stderr)
+    if args.transport in ("all", "streamable-http"):
+        print(f"Endpoint:  http://{args.host}:{args.port}/mcp", file=sys.stderr)
+    if args.transport in ("all", "sse"):
+        print(f"SSE:       http://{args.host}:{args.port}/sse", file=sys.stderr)
     print(f"Binding:   {'late (IDispatch)' if args.late_binding else 'early (gencache)'}", file=sys.stderr)
 
-    mcp = FastMCP("office-automation", host=args.host, port=args.port)
+    mcp = FastMCP(
+        "office-automation",
+        host=args.host,
+        port=args.port,
+        streamable_http_path="/mcp",
+    )
     register_all_tools(mcp, workspace)
     register_all_resources(mcp, workspace)
 
-    mcp.run(transport="sse")
+    if args.transport == "all":
+        run_all_http(mcp)
+    else:
+        mcp.run(transport=args.transport)
 
 
 if __name__ == "__main__":
