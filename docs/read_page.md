@@ -119,8 +119,8 @@ class ParagraphInfo:
 class InlineShapeInfo:
     run_index: int                # 段落内 run 插入位置
     rid: str                      # 关系 ID（如 "rId7"）
-    width: int = 0                # 原始 EMU
-    height: int = 0               # 原始 EMU
+    width: int = 0                # 内部保存原始 EMU，输出为 pt
+    height: int = 0               # 内部保存原始 EMU，输出为 pt
 ```
 
 ### StyleRegistry
@@ -173,7 +173,7 @@ class StyleRegistry:
 1. **DrawingML** (`<w:drawing>` → `<wp:inline>` / `<wp:anchor>`)：现代格式
 2. **VML** (`<w:pict>` → `<v:imagedata>`)：旧版格式
 
-从 `<wp:extent cx="..." cy="...">` 提取原始 EMU 值。若 `wp:extent` 不存在或全 0，回退到 `<a:ext>` (位于 `pic:spPr/a:xfrm`)。
+从 `<wp:extent cx="..." cy="...">` 提取原始 EMU 值。若 `wp:extent` 不存在或全 0，回退到 `<a:ext>` (位于 `pic:spPr/a:xfrm`)。内部保留 EMU，渲染输出时统一换算为 pt。
 
 图片二进制数据存于 `_inline_shapes` 全局缓存，通过 MCP 资源 `inline-shape://{document}/{rid}` 访问。
 
@@ -184,7 +184,7 @@ class StyleRegistry:
 <img rid="rId7" width="4" height="4"/>
 
 <!-- 修复后 -->
-<img src="inline-shape://doc-id/rId7" width="4356735" height="4011930"/>
+<img src="inline-shape://doc-id/rId7" width="343.05pt" height="315.9pt"/>
 ```
 
 - `document` 参数从 `build_output()` → `render_paragraph_html()` 逐级传递
@@ -206,7 +206,8 @@ class StyleRegistry:
 | 非渲染标签 | 跳过 | `rPrChange`, `ins`, `del`, `rStyle` |
 | 字体 | 转为 `rFonts-*` CSS 属性 | `rFonts-ascii: "Times New Roman"` |
 | 颜色 | `#RRGGBB` | `color: #0000FF` |
-| 其他 | 直接映射 | `sz: "24"` (字体大小) |
+| 字号/尺寸 | 统一转为 pt | `sz: 12pt`, `spacing: 1.2pt` |
+| 其他 | 直接映射 | `highlight: yellow` |
 
 `hint` 属性（w:rFonts 上）被过滤，不影响视觉渲染。`noProof` 等无 val 的布尔型标签被跳过。
 
@@ -222,8 +223,8 @@ class StyleRegistry:
 
 ```html
 <style>
-    c1 { r-fonts-ascii: "Times New Roman"; sz: "24"; sz-cs: "24" }
-    c2 { r-fonts-east-asia: "宋体"; sz: "24"; sz-cs: "24" }
+    c1 { r-fonts-ascii: "Times New Roman"; sz: 12pt; sz-cs: 12pt }
+    c2 { r-fonts-east-asia: "宋体"; sz: 12pt; sz-cs: 12pt }
 </style>
 ```
 
@@ -239,7 +240,7 @@ class StyleRegistry:
   <page number="1" align="center">
     <heading index="1" level="1" class="c1" align="left">标题文本</heading>
     <para index="2">正文内容</para>
-    <para index="3"><img src="inline-shape://doc/rId7" width="4356735" height="4011930"/></para>
+    <para index="3"><img src="inline-shape://doc/rId7" width="343.05pt" height="315.9pt"/></para>
     <br index="4"/>
     <table index="1" rows="2" cols="3">
       <tr>

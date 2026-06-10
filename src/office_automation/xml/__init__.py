@@ -19,6 +19,7 @@ from .types import (
     RunInfo,
     TableInfo,
 )
+from .units import emu_to_pt, format_pt, half_points_to_pt, twips_to_pt
 
 __all__ = [
     # Constants
@@ -39,6 +40,10 @@ __all__ = [
     "parse_table",
     # Rendering
     "build_output",
+    "emu_to_pt",
+    "format_pt",
+    "half_points_to_pt",
+    "twips_to_pt",
     # Styles
     "StyleRegistry",
     "resolve_heading_levels",

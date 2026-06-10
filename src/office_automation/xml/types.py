@@ -25,8 +25,8 @@ class InlineShapeInfo:
 
     run_index: int  # index within paragraph's run list
     rid: str
-    width: int = 0  # EMU
-    height: int = 0  # EMU
+    width: int = 0  # EMU internally, rendered as pt
+    height: int = 0  # EMU internally, rendered as pt
 
 
 @dataclass

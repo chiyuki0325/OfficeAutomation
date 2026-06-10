@@ -12,6 +12,23 @@ from .constants import (
     _SEMANTIC_RPR_TAGS,
 )
 from .types import InlineShapeInfo, RunInfo
+from .units import half_points_to_pt, twips_to_pt
+
+
+_HALF_POINT_RPR_TAGS = {"kern", "position", "sz", "szCs"}
+_TWIPS_RPR_TAGS = {"spacing"}
+
+
+def _render_rpr_value(tag: str, value: str) -> str:
+    """Render run property values, normalizing known dimensions to points."""
+    try:
+        if tag in _HALF_POINT_RPR_TAGS:
+            return half_points_to_pt(value)
+        if tag in _TWIPS_RPR_TAGS:
+            return twips_to_pt(value)
+    except ValueError:
+        return value
+    return value
 
 
 # ---------------------------------------------------------------------------
@@ -54,7 +71,7 @@ def _extract_rpr_props(rpr: ET.Element | None) -> dict[str, str]:
         else:
             val = child.get(f"{{{NS['w']}}}val")
             if val is not None:
-                props[local_tag] = val
+                props[local_tag] = _render_rpr_value(local_tag, val)
             elif child.attrib:
                 for k, v in sorted(child.attrib.items()):
                     local_attr = k.split("}")[-1] if "}" in k else k
@@ -109,7 +126,7 @@ def _get_bool(rpr: ET.Element | None, tag: str) -> bool:
 def _extract_image_from_run(r_el: ET.Element) -> InlineShapeInfo | None:
     """Extract inline image info from a w:r element (w:drawing or w:pict).
 
-    Width/height are kept as raw EMU from wp:extent.
+    Width/height are kept internally as raw EMU from wp:extent.
     Falls back to a:ext (pic:spPr/a:xfrm) when wp:extent returns zeros.
     """
     # DrawingML (modern)

@@ -8,6 +8,7 @@ from collections import Counter
 from .runs import render_run_text
 from .styles import StyleRegistry
 from .types import InlineShapeInfo, ParagraphInfo, TableInfo
+from .units import emu_to_pt
 
 
 def render_paragraph_html(para: ParagraphInfo, document: str = "") -> str:
@@ -15,7 +16,7 @@ def render_paragraph_html(para: ParagraphInfo, document: str = "") -> str:
 
     When ``document`` is non-empty, img tags get a ``src`` attribute:
     ``src="inline-shape://{document}/{rid}"``.  Otherwise falls back to a ``rid``
-    attribute.  Width/height are raw EMU values.
+    attribute.  Width/height are rendered as point values.
     """
     # Build run_index -> shapes mapping
     shapes_by_run: dict[int, list[InlineShapeInfo]] = {}
@@ -29,9 +30,9 @@ def render_paragraph_html(para: ParagraphInfo, document: str = "") -> str:
         else:
             attrs = f'rid="{shape.rid}"'
         if shape.width:
-            attrs += f' width="{shape.width}"'
+            attrs += f' width="{emu_to_pt(shape.width)}"'
         if shape.height:
-            attrs += f' height="{shape.height}"'
+            attrs += f' height="{emu_to_pt(shape.height)}"'
         return attrs
 
     parts: list[str] = []
