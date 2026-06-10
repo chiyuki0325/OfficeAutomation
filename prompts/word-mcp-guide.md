@@ -49,12 +49,12 @@ list_workspace → open_document → read_page（粗读）→ screenshot（精�
 ```xml
 <document>
   <style>
-    c1 { r-fonts-ascii: "Times New Roman"; sz: "24"; sz-cs: "24" }
+    c1 { r-fonts-ascii: "Times New Roman"; sz: 12pt; sz-cs: 12pt }
   </style>
   <page number="1" align="center">
     <heading index="1" level="1" class="c1" align="left">标题一</heading>
       <para index="2">正文段落内容。参见 <a href="https://example.com">链接文字</a></para>
-      <para index="3"><img src="inline-shape://doc/rId7" width="4356735" height="4011930"/></para>
+      <para index="3"><img src="inline-shape://doc/rId7" width="343.05pt" height="315.9pt"/></para>
       <br index="4"/>
       <table index="1" rows="2" cols="3">
         <tr>
@@ -74,16 +74,16 @@ list_workspace → open_document → read_page（粗读）→ screenshot（精�
 | `index` | 段落/表格在文档中的序号（从 1 开始） |
 | `level` | 标题级别（1-9，`<heading>` 专用） |
 | `align` | 对齐方式：left / center / right / both（两端）；页面和段落均可出现 |
-| `class` | 指向 `<style>` 块中的 CSS 类名，描述字体、字号、颜色等 rPr 格式 |
+| `class` | 指向 `<style>` 块中的工具生成伪类名，描述字体、字号、颜色等 rPr 格式 |
 | `src` | 图片资源 URI：`inline-shape://{document}/{rid}` |
-| `width` / `height` | 图片尺寸（EMU 单位） |
+| `width` / `height` | 图片尺寸（pt 单位） |
 | `rows` / `cols` | 表格行列数 |
 
-**CSS 格式提示**：`<style>` 块中的类名（如 `c1`）由 rPr 属性提取而来。属性名用 kebab-case（如 `r-fonts-ascii`）。语义格式（加粗/斜体/下划线/上下标）以 HTML 标签呈现（`<b>`、`<i>`、`<u>`、`<sup>`、`<sub>`）。
+**CSS 格式提示**：`<style>` 块中的类名（如 `c1`、`c2`）是 read_page 为压缩输出临时生成的伪类，只在本次工具返回文本中有效。它们不是 Word 的样式集/样式名，不能传给 `doc.Styles(...)`，也不能当作"标题 1""正文"这类 Word 样式使用。属性名用 kebab-case（如 `r-fonts-ascii`）。语义格式（加粗/斜体/下划线/上下标）以 HTML 标签呈现（`<b>`、`<i>`、`<u>`、`<sup>`、`<sub>`）。
 
 ### ⚠️ read_page 不返回精确格式参数
 
-read_page 提供结构和粗粒度格式信息（语义标签 + CSS 类），但 **CSS 类只涵盖 rPr 中的视觉属性**（字体族、字号、颜色等），不包含段落样式名（如"标题 1""正文"）。输出中同样以 `<para>` 呈现的段落，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式——它们的 `<style>` 类名不同，但你看不到原始的 Word 样式名称。
+read_page 提供结构和粗粒度格式信息（语义标签 + 工具生成伪类），但 **这些伪类只涵盖 rPr 中的视觉属性**（字体族、字号、颜色等），不包含段落样式名（如"标题 1""正文"）。输出中同样以 `<para>` 呈现的段落，可能一个是 12pt 宋体正文，另一个是 18pt 加粗红色标题样式——它们的 `<style>` 伪类不同，但你看不到原始的 Word 样式名称。
 
 **需要了解精确格式时，必须用 run_script 读取：**
 
@@ -431,3 +431,127 @@ sel.TypeText("共10个项目，耗时3小时")
 | `range.InsertBefore(text)` | 在范围前插入文本（继承首字符格式） |
 | `range.Text = text` | 替换范围文本（保留范围原有格式） |
 | `doc.Save()` | 保存文档 |
+
+---
+
+## 10. 常见陷阱与踩坑经验
+
+### 表格与段落之间的零间隙插入
+
+**问题：** 当表格 `Range.Start` 等于前一段落 `Range.End`（零间隙），在任何一端插入新段落都会落入表格内部。
+
+**现象：**
+```python
+# P185 是表格前的最后一个段落
+p185.Range.End   # → 3276
+table.Range.Start  # → 3276  （零间隙！）
+
+# ❌ 以下操作全部会把文字写进表格第一个单元格：
+table.Range.InsertBefore("新段落\r")
+doc.Range(p185.Range.End, p185.Range.End).InsertAfter("新段落\r")
+p185.Range.InsertAfter("\r新段落\r")
+```
+
+**原因：** 表格的 `Range.Start` 指向第一个单元格的 `\x07`（单元格结束符）之前。COM 的位置语义在零间隙下优先归属表格内部。
+
+**✅ 正确做法：** 在前一段落 `\r` **之前**插入，让新 `\r` 把原 `\r` 推到新段落后面：
+
+```python
+# 在 P185 的 \r 之前（Range.End - 1）插入
+pos_before_par = p185.Range.End - 1
+insert_point = doc.Range(pos_before_par, pos_before_par)
+insert_point.Text = "\r新段落内容\r"
+# 新段落夹在了 P185 和表格之间——在表格外部！
+```
+
+**本质：** 用 `\r` 作为段落分界点，而非依赖 Range 的位置运算。零间隙下 COM 位置语义偏向表格，唯一可依赖的是 `Range.End - 1`（段落文本尾，落在 `\r` 之前）。
+
+---
+
+### Range.Text 赋值会抹掉所有格式
+
+**问题：** `range.Text = "新文本"` 会**完全重置**该 Range 内的所有字符级格式（字体、字号、颜色、加粗、斜体等）。
+
+**现象：**
+```python
+# 一段已经精细着色过的代码
+p.Range.Text = stripped_text  # ❌ 所有语法高亮瞬间消失！
+```
+
+**影响范围：**
+- 字体颜色、字号、加粗 → 全部丢失，恢复为段落样式默认
+- 逐词着色（如代码语法高亮） → 需要完全重做
+- 段落缩进 → 通常在 `ParagraphFormat` 层保留，但可能被重置
+
+**✅ 正确做法：**
+
+1. **文本不变时，只设格式：** 不碰 `Range.Text`，直接用 `Range.Font.*` 设置格式属性
+2. **必须改文本时，先改后着色：** 文本修改和格式设置必须在**同一脚本**中完成，且着色在后
+3. **分阶段操作后立即 `doc.Save()`：** 避免 COM 崩溃导致未保存的格式丢失
+4. **小批量修改：** 每次只处理 5-10 段，改完立即保存，降低重做成本
+
+**血的教训：**
+```python
+# ❌ 将去空格和着色分成两个脚本
+# Script 1: p.Range.Text = stripped  # 格式丢了
+# ... COM 崩溃 ...
+# Script 2: 着色  # 再也跑不到了，全白干
+
+# ✅ 在同一脚本中一气呵成
+for pn in code_paragraphs:
+    p = doc.Paragraphs(pn)
+    p.Range.Text = p.Range.Text.lstrip(' ')  # 去空格
+    p.Range.Font.Name = "Consolas"           # 设字体
+    p.Range.Font.Size = 8.0
+    # ... 立即着色 ...
+doc.Save()  # 立刻保存
+```
+
+---
+
+### RPC 服务器不可用（Automation Error）
+
+**问题：** Word COM 连接会间歇性断开，抛出 `(-2147023174, 'RPC 服务器不可用。')` 或 `(-2147023170, '远程过程调用失败。')`。
+
+**触发场景：**
+- 长时间无操作后 COM 超时
+- 一次 run_script 操作量过大（处理几十段以上）
+- 脚本执行时间过长（超过数秒）
+- 前一次脚本抛异常后 COM 状态混乱
+
+**症状：**
+- `read_page` 中途报错
+- `run_script` 返回 "RPC 服务器不可用"
+- `close_document` 也报错（无法优雅关闭）
+
+**恢复方法：**
+```python
+# 直接重新 open_document 即可建立新 COM 连接
+# 旧连接自动释放
+mcp__officemcp__open_document(path="文件.docx")
+```
+
+**✅ 预防策略——多摁保存：**
+
+1. **小粒度脚本 + 频繁 `doc.Save()`：** 每次修改 5-10 段，改完立即保存。脚本末尾永远有 `doc.Save()`
+2. **重做成本最小化：** 假设 COM 随时会崩，代码结构应该让"重做"只是重跑最后一个脚本
+3. **关键数据先验证再继续：** 修改后立刻 `read_page` 或 `run_script` 验证，确认无误再下一批
+4. **批量操作拆分为多个 run_script：** 不要在一个脚本里处理 30 段代码着色，拆成 3×10 段
+
+**标准安全模板：**
+```python
+# 每次修改脚本的标准句式
+# 1. 修改
+for pn in target_paragraphs:
+    p = doc.Paragraphs(pn)
+    # ... 原子操作 ...
+
+# 2. 验证
+result = f"Modified {len(target_paragraphs)} paragraphs"
+# （或 verify 一些关键段落）
+
+# 3. 保存
+doc.Save()
+
+# 4. 可选：read_page 或 screenshot 确认
+```

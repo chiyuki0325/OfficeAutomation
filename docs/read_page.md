@@ -136,7 +136,7 @@ class StyleRegistry:
     def render_style_block(self) -> str           # 生成 <style> 块
 ```
 
-**用途**：单次 `read_page` 调用中跨页面共享。相同 CSS 属性指纹在多个页面间共用同一类名（如 `c1`, `c2`）。Paragraph 级别取多数 runs 的样式作为基类，匹配的 runs 的 `style_class` 清空以减少 `<span>` 嵌套。
+**用途**：单次 `read_page` 调用中跨页面共享。相同 CSS 属性指纹在多个页面间共用同一类名（如 `c1`, `c2`）。这些类名是工具生成的输出伪类，只用于压缩 XML-like 返回文本，不是 Word 样式集或文档样式名。Paragraph 级别取多数 runs 的样式作为基类，匹配的 runs 的 `style_class` 清空以减少 `<span>` 嵌套。
 
 ## 三段式段落解析
 
@@ -157,7 +157,7 @@ class StyleRegistry:
 2. URL 相同
 3. 语义格式相同（粗体、斜体、下划线、上下标）
 
-合并后的 runs 通过 `StyleRegistry.get_or_create()` 获取 CSS 类名。
+合并后的 runs 通过 `StyleRegistry.get_or_create()` 获取工具生成的伪类名。
 
 图片的 `run_index` 通过 `old_to_new` 映射重定向到合并后的索引。若 `old_to_new` 为空（纯图片段落），默认为 0。
 
@@ -217,7 +217,7 @@ class StyleRegistry:
 
 ### 类名去重
 
-`StyleRegistry` 使用 `frozenset(props.items())` 作为指纹，相同属性集合共享同一类名。跨页面、跨段落均适用。
+`StyleRegistry` 使用 `frozenset(props.items())` 作为指纹，相同属性集合共享同一伪类名。跨页面、跨段落均适用。伪类名只在当前 `read_page` 输出中有意义，不对应 Word 的 `doc.Styles(...)`。
 
 ### CSS 渲染
 

@@ -24,6 +24,20 @@ uv run office-automation .     # 运行服务器（当前目录作为工作区�
 uv run mcp dev src/office_automation/__main__.py  # MCP Inspector 调试
 ```
 
+## 非 Windows 开发验证
+
+本项目的 Office COM 能力依赖 Windows `pywin32`。在 Linux/macOS 上直接 `uv run` 可能因为 `pywin32` 无可用 wheel 而失败；做平台无关代码检查时，可用隔离依赖环境绕开项目依赖解析：
+
+```bash
+uv run --no-project \
+  --with 'mcp[cli]==1.27.2' \
+  --with 'pypinyin>=0.53.0' \
+  --with 'pdf2image>=1.17.0' \
+  python -m compileall -q src
+```
+
+若需要在非 Windows 环境验证 HTTP 路由、参数解析或 ASGI 启动路径，可在临时脚本中向 `sys.modules` 注入空的 `win32com` / `win32com.client` stub；只验证协议与路由，不调用 Word COM。
+
 ## 提交规范
 
 ```

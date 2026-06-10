@@ -102,6 +102,11 @@ def register(mcp: FastMCP, _workspace: str) -> None:
     def read_page(document: str, from_page: int, to_page: int) -> str:
         """Read document pages as an XML-like tree with paragraphs and tables.
 
+        The <style> classes in the output (for example c1, c2) are generated
+        pseudo-classes for compactly describing repeated run formatting. They
+        are not Word style names and must not be passed to Word as document
+        styles.
+
         Args:
             document: Document ID (from OpenDocument).
             from_page: Start page number (inclusive), starting from 1.
