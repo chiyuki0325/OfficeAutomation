@@ -12,16 +12,23 @@ from mcp.server.fastmcp import FastMCP
 from .tools import register_all_tools
 from .resources import register_all_resources
 from .documents import set_binding_mode
+from .http_upload import create_upload_route
 
 
-def run_all_http(mcp: FastMCP) -> None:
-    """Run Streamable HTTP and legacy SSE endpoints in one ASGI app."""
+def run_http(mcp: FastMCP, workspace: str, transport: str) -> None:
+    """Run selected HTTP MCP transports plus the binary upload endpoint."""
     import anyio
     import uvicorn
 
     async def run_async() -> None:
-        app = mcp.streamable_http_app()
-        app.routes.extend(mcp.sse_app().routes)
+        if transport == "sse":
+            app = mcp.sse_app()
+        else:
+            app = mcp.streamable_http_app()
+            if transport == "all":
+                app.routes.extend(mcp.sse_app().routes)
+
+        app.routes.append(create_upload_route(workspace))
 
         config = uvicorn.Config(
             app,
@@ -92,6 +99,7 @@ def main() -> None:
         print(f"Endpoint:  http://{args.host}:{args.port}/mcp", file=sys.stderr)
     if args.transport in ("all", "sse"):
         print(f"SSE:       http://{args.host}:{args.port}/sse", file=sys.stderr)
+    print(f"Upload:    http://{args.host}:{args.port}/upload", file=sys.stderr)
     print(f"Binding:   {'late (IDispatch)' if args.late_binding else 'early (gencache)'}", file=sys.stderr)
 
     mcp = FastMCP(
@@ -103,10 +111,7 @@ def main() -> None:
     register_all_tools(mcp, workspace)
     register_all_resources(mcp, workspace)
 
-    if args.transport == "all":
-        run_all_http(mcp)
-    else:
-        mcp.run(transport=args.transport)
+    run_http(mcp, workspace, args.transport)
 
 
 if __name__ == "__main__":

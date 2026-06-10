@@ -14,6 +14,7 @@ OfficeAutomation/
 │       ├── __main__.py            # 服务器入口，argparse + FastMCP Streamable HTTP/SSE
 │       ├── doc_id.py              # 文档 ID 生成（pypinyin）
 │       ├── documents.py           # 文档管理器（维护已打开文档引用 + ReadWindow）
+│       ├── http_upload.py         # HTTP multipart 上传，写入扁平工作区根目录
 │       ├── read_window.py         # 段落读取窗口（sorted list + bisect）
 │       ├── xml/                    # OpenXML 解析与渲染（纯 Python，平台无关）
 │       │   ├── __init__.py         # 公开符号重导出
@@ -56,6 +57,7 @@ OfficeAutomation/
 - `/mcp` — MCP Streamable HTTP 端点
 - `GET /sse` — 旧 SSE 客户端建立连接
 - `POST /messages/` — 旧 SSE 客户端发送 JSON-RPC 消息
+- `POST /upload` — multipart 二进制上传，字段名为 `file`，写入工作区根目录
 
 如需单独调试某个传输，可通过 `--transport streamable-http` 或 `--transport sse` 启动。
 
@@ -111,12 +113,12 @@ ReadPage 读取后自动更新窗口。
 | `read_page` | `read_page.py` | 按页面范围读取文档，输出 XML-like 树（含段落、图片、表格）；COM 互操作 + 调用 xml/ 包 |
 | `export_open_xml` | `read_page.py` | 导出页面范围的原始 WordOpenXML（Flat OPC 格式），用于格式调试 |
 | `run_script` | `run_script.py` | 执行自定义 Python，暴露 `doc`（COM 对象）和 `bench`（per-document 存储） |
-| `upload_file` | `upload_file.py` | 上传文件到工作区（base64） |
+| `upload_file` | `upload_file.py` | 兼容小文件上传（base64），只写入工作区根目录 |
 | `workspace-file` | `workspace_file.py` | 以资源方式下载工作区文件，二进制内容不入 LLM 上下文 |
 
 ### 路径安全
 
-`open_document`、`upload_file` 和 `workspace-file` 资源共用 `_security.safe_workspace_path()` 做路径解析，拒绝逃逸工作区目录的相对路径。
+`open_document` 和 `workspace-file` 资源共用 `_security.safe_workspace_path()` 做路径解析，拒绝逃逸工作区目录的相对路径。上传入口不接收路径，只清洗文件名并写入工作区根目录；重名文件自动追加数字后缀。
 
 ### RunScript
 
